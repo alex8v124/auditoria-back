@@ -4,10 +4,11 @@ const fs = require('fs');
 const express = require('express');
 const { Pool } = require('pg');
 
-const { FN_VALIDA_RUC, VALIDACIONES, METRICAS, BENFORD_SQL } = require('./queries');
-const { FACTORES, CHECKLIST, FICHAS, PLAN_ACCION, OBJETIVOS } = require('./informe');
+const { FN_VALIDA_RUC, VALIDACIONES } = require('./queries');
 const { PRUEBAS_RECHAZO, ejecutarPruebas } = require('./pruebas');
 const { crearMiddlewares } = require('./middleware');
+const { CalidadDatosService } = require('./services/calidadDatosService');
+const { Resumen360Service } = require('./services/resumen360Service');
 const {
   auditarEje01Accesos,
   auditarEje02Seguridad,
@@ -84,11 +85,34 @@ const asyncH = (fn) => (req, res) => fn(req, res).catch((e) => {
   res.status(e.statusCode || 500).json({ ok: false, error: e.message, code: e.code });
 });
 
-// ---------- escalas del informe (sección 5.3) ----------
-const nivelPorTasa = (pct) => (pct === 0 ? 5 : pct < 0.5 ? 4 : pct < 1 ? 3 : pct < 3 ? 2 : 1);
-const calif = (logro) => (logro <= 15 ? 'NL' : logro <= 49 ? 'PL' : logro <= 85 ? 'AL' : 'TL');
-const califNombre = { NL: 'No logrado', PL: 'Parcialmente logrado', AL: 'Ampliamente logrado', TL: 'Totalmente logrado' };
-const dictamenDe = (p) => (p >= 3.5 ? 'Favorable' : p >= 2.5 ? 'Favorable con observaciones' : p >= 1.5 ? 'Con salvedades' : 'Adverso');
+// ---------- Composición SOLID de servicios (SRP + OCP + LSP + DIP) ----------
+const calidadDatosService = new CalidadDatosService(pool);
+const calcularAuditoria = () => calidadDatosService.calcularAuditoria();
+const calcularBenford = () => calidadDatosService.calcularBenford();
+
+const resumen360Service = new Resumen360Service([
+  { num: '01', id: 'eje01', titulo: 'Contraseñas y Permisos', subtitulo: 'Control de accesos RBAC, MFA, claves y SoD',
+    evaluate: async () => { const r = await auditarEje01Accesos(pool); return { score: r.score, indicador: `${r.kpis.usuarios_conformes}/${r.kpis.total_usuarios} usuarios conformes · ${r.kpis.cesados_activos} cesado activo`, raw: r }; } },
+  { num: '02', id: 'eje02', titulo: 'Auditoría de Seguridad', subtitulo: 'Cabeceras OWASP, Rate-Limit, SQLi/XSS y BD',
+    evaluate: async () => { const r = await auditarEje02Seguridad(pool, PORT); return { score: r.score, indicador: `Hardening ${r.hardening_activo ? 'ACTIVO' : 'INACTIVO'} · ${r.cabeceras.filter((h) => h.presente).length}/6 cabeceras`, raw: r }; } },
+  { num: '03', id: 'eje03', titulo: 'Auditoría de Base de Datos', subtitulo: 'Duplicados, inconsistencias, RUC y Benford',
+    evaluate: async () => { const r = await calcularAuditoria(); return { score: r.puntaje.logro, indicador: `PGPCD ${r.puntaje.pgpcd}/5 · ${r.resumenHallazgos.total} hallazgos`, raw: r }; } },
+  { num: '04', id: 'eje04', titulo: 'Auditoría de Logs', subtitulo: 'Actividad y operaciones sospechosas (SIEM)',
+    evaluate: async () => { const r = await auditarEje04Logs(pool); return { score: r.score, indicador: `${r.stats.total_eventos} eventos · ${r.alertas.length} alertas sospechosas`, raw: r }; } },
+  { num: '05', id: 'eje05', titulo: 'Auditoría de Cambios', subtitulo: 'Programas (SHA-256), DDL y configuraciones',
+    evaluate: async () => { const r = await auditarEje05Cambios(pool, ROOT_DIR); return { score: r.score, indicador: `${r.kpis.cambios_sin_rfc} cambios sin RFC · ${r.kpis.programas_alterados} archivos alterados`, raw: r }; } },
+  { num: '06', id: 'eje06', titulo: 'Integridad de Datos (CRUD)', subtitulo: 'Operaciones CRUD y sellos criptográficos SHA-256',
+    evaluate: async () => { const r = await auditarEje06IntegridadCrud(pool); return { score: r.score, indicador: `${r.kpis.sellos_adulterados} sellos rotos · Anti-DELETE ${r.borrado_fisico_bloqueado ? 'ON' : 'OFF'}`, raw: r }; } },
+  { num: '07', id: 'eje07', titulo: 'Cumplimiento ISO 27001:2022', subtitulo: 'Evaluación Anexo A (Dominios 5, 6, 7 y 8)',
+    evaluate: async () => { const r = await auditarEje07Iso27001(pool); return { score: r.score, indicador: `${r.totales.cumplen}/${r.totales.evaluados} controles cumplen · ${r.nivelMadurez}`, raw: r }; } },
+  { num: '08', id: 'eje08', titulo: 'Auditoría de Rendimiento', subtitulo: 'Latencia API (p95) y EXPLAIN ANALYZE SQL',
+    evaluate: async () => { const r = await auditarEje08Rendimiento(pool, mw); return { score: r.score, indicador: `p95 ${r.http.p95_ms} ms · ${r.cuellos_detectados} cuellos Seq Scan`, raw: r }; } },
+  { num: '09', id: 'eje09', titulo: 'Auditoría de Disponibilidad', subtitulo: 'SLA, MTBF, MTTR y redundancia de servicios',
+    evaluate: async () => { const r = await auditarEje09Disponibilidad(pool); return { score: r.score, indicador: `SLA ${r.kpis.disponibilidad_promedio_pct} % · ${r.kpis.servicios_operativos}/${r.kpis.servicios_totales} operativos`, raw: r }; } },
+  { num: '10', id: 'eje10', titulo: 'Auditoría de Respaldo', subtitulo: 'Backups .json.gz, SHA-256, RPO y prueba RTO',
+    evaluate: async () => { const r = await auditarEje10Respaldo(pool, ROOT_DIR); return { score: r.score, indicador: `RPO ${r.kpis.cumple_rpo ? 'OK' : 'VENCIDO'} (${r.kpis.antiguedad_ultimo_h} h) · RTO ${r.kpis.ultimo_rto_seg !== null ? r.kpis.ultimo_rto_seg + ' s' : 'Sin probar'}`, raw: r }; } },
+]);
+const calcularResumen360 = () => resumen360Service.calcular();
 
 async function asegurarInfraestructura() {
   const tiene05 = (await one(`SELECT count(*)::int AS c FROM information_schema.schemata WHERE schema_name = 'seace_seguridad'`)).c > 0;
@@ -104,224 +128,6 @@ async function asegurarInfraestructura() {
     client.release();
   }
   await sincronizarManifiestoBase(pool, ROOT_DIR);
-}
-
-// ---------- EJE 03: Calidad de datos y Base de Datos (núcleo original preservado al 100 %) ----------
-async function calcularAuditoria() {
-  const m = {};
-  for (const [k, sql] of Object.entries(METRICAS)) m[k] = await one(sql);
-  const { ruc, rucContratos, fechas, huerfanos: h, montos, unicidad, fracc, completitud: c, controles: ctl } = m;
-
-  const nProv = ruc.total;
-  const nContr = h.contratos_total;
-  const nOrd = h.ordenes_total;
-  const campOltp = c.oltp_reg * 5;
-  const campPnda = c.pnda_reg * 5;
-  const montosAnom = montos.nulos + montos.negativos + montos.ceros + montos.sobre_vr;
-
-  const pct = (a, b) => (b ? (100 * a) / b : 0);
-  const idx = (err, tot) => +(100 - pct(err, tot)).toFixed(2);
-
-  const pruebas = [
-    { id: 'VAL-A', nombre: 'Exactitud del RUC', poblacion: `${nProv.toLocaleString('es-PE')} proveedores`, error: ruc.invalidos, tasa: +pct(ruc.invalidos, nProv).toFixed(2), monto: num(rucContratos.monto), detalle: `${rucContratos.contratos} contratos` },
-    { id: 'VAL-B', nombre: 'Consistencia de fechas', poblacion: `${fechas.evaluables.toLocaleString('es-PE')} contratos`, error: fechas.afectados, tasa: +pct(fechas.afectados, fechas.evaluables).toFixed(2), monto: num(fechas.monto), detalle: `R1 ${fechas.r1} · R2 ${fechas.r2} · R3 ${fechas.r3}` },
-    { id: 'VAL-C', nombre: 'Integridad referencial (contratos)', poblacion: `${nContr.toLocaleString('es-PE')} contratos`, error: h.c_huerfanos, tasa: +pct(h.c_huerfanos, nContr).toFixed(2), monto: num(h.c_prov_monto) + num(h.c_proc_monto), detalle: `${h.c_prov} sin proveedor · ${h.c_proc} sin proceso` },
-    { id: 'VAL-C', nombre: 'Integridad referencial (órdenes)', poblacion: `${nOrd.toLocaleString('es-PE')} órdenes`, error: h.o_prov, tasa: +pct(h.o_prov, nOrd).toFixed(2), monto: num(h.o_prov_monto), detalle: 'sin proveedor' },
-    { id: 'VAL-D', nombre: 'Exactitud de montos', poblacion: `${nContr.toLocaleString('es-PE')} contratos`, error: montosAnom, tasa: +pct(montosAnom, nContr).toFixed(2), monto: num(montos.sobre_vr_monto), detalle: `${montos.nulos} vacíos · ${montos.negativos} neg. · ${montos.ceros} cero · ${montos.sobre_vr} > VR+10 %` },
-    { id: 'VAL-E1', nombre: 'Unicidad', poblacion: `${nContr.toLocaleString('es-PE')} contratos`, error: unicidad.excedentes, tasa: +pct(unicidad.excedentes, nContr).toFixed(2), monto: num(unicidad.monto), detalle: 'duplicados funcionales' },
-    { id: 'VAL-E2', nombre: 'Fraccionamiento', poblacion: `${nOrd.toLocaleString('es-PE')} órdenes`, error: fracc.ordenes, tasa: +pct(fracc.ordenes, nOrd).toFixed(2), monto: num(fracc.monto), detalle: `${fracc.grupos} grupos` },
-    { id: 'VAL-F', nombre: 'Completitud en el OLTP', poblacion: `${campOltp.toLocaleString('es-PE')} campos`, error: c.oltp_nulos, tasa: +pct(c.oltp_nulos, campOltp).toFixed(2), monto: null, detalle: 'campos vacíos' },
-    { id: 'VAL-F', nombre: 'Completitud en datos abiertos', poblacion: `${campPnda.toLocaleString('es-PE')} campos`, error: c.pnda_nulos, tasa: +pct(c.pnda_nulos, campPnda).toFixed(2), monto: null, detalle: 'campos vacíos' },
-    { id: 'VAL-F', nombre: 'Conciliación del ETL', poblacion: `${nContr.toLocaleString('es-PE')} contratos`, error: c.no_publicados, tasa: +pct(c.no_publicados, nContr).toFixed(2), monto: null, detalle: 'sin publicar' },
-  ];
-
-  const indices = [
-    { nombre: 'Exactitud del RUC', calculo: `(1 - ${ruc.invalidos} / ${nProv}) × 100`, valor: idx(ruc.invalidos, nProv) },
-    { nombre: 'Exactitud de montos', calculo: `(1 - ${montosAnom} / ${nContr}) × 100`, valor: idx(montosAnom, nContr) },
-    { nombre: 'Completitud en el OLTP', calculo: `(1 - ${c.oltp_nulos} / ${campOltp}) × 100`, valor: idx(c.oltp_nulos, campOltp) },
-    { nombre: 'Completitud en datos abiertos', calculo: `(1 - ${c.pnda_nulos} / ${campPnda}) × 100`, valor: idx(c.pnda_nulos, campPnda) },
-    { nombre: 'Consistencia de fechas', calculo: `(1 - ${fechas.afectados} / ${fechas.evaluables}) × 100`, valor: idx(fechas.afectados, fechas.evaluables) },
-    { nombre: 'Integridad referencial', calculo: `(1 - ${h.c_huerfanos} / ${nContr}) × 100`, valor: idx(h.c_huerfanos, nContr) },
-    { nombre: 'Unicidad', calculo: `(1 - ${unicidad.excedentes} / ${nContr}) × 100`, valor: idx(unicidad.excedentes, nContr) },
-  ].map((i) => ({ ...i, calif: calif(i.valor) }));
-
-  const tasas = {
-    F01: pct(ruc.invalidos, nProv),
-    F02: Math.max(pct(c.oltp_nulos, campOltp), pct(c.pnda_nulos, campPnda)),
-    F03: pct(fechas.afectados, fechas.evaluables),
-    F04: pct(h.c_huerfanos, nContr),
-    F05: pct(montosAnom, nContr),
-    F06: pct(unicidad.excedentes, nContr),
-  };
-  const nivelesLista = { F07: 1, F08: 2, F09: 2, F10: 2 };
-  const remediado = ctl.tablas_con_bitacora >= 3;
-  if (remediado) nivelesLista.F07 = 4;
-  if (ctl.etl_control > 0) nivelesLista.F09 = 4;
-
-  const factores = FACTORES.map((f) => {
-    const nivel = f.tipo === 'tasa' ? nivelPorTasa(tasas[f.cod]) : nivelesLista[f.cod];
-    const medido = f.tipo === 'tasa'
-      ? `${tasas[f.cod].toFixed(2).replace('.', ',')} % de error`
-      : { F07: remediado ? 'Bitácora en 3 tablas' : 'Una tabla, datos incompletos', F08: 'Algunas reglas', F09: ctl.etl_control > 0 ? 'Control y conciliación' : 'Solo registra el flujo', F10: 'Desactualizado' }[f.cod];
-    const logro = nivel * 20;
-    return { ...f, nivel, medido, aporte: +(nivel * f.peso).toFixed(2), logro, calif: calif(logro) };
-  });
-  const pgpcd = +factores.reduce((s, f) => s + f.nivel * f.peso, 0).toFixed(2);
-  const logroGlobal = Math.round((pgpcd / 5) * 100);
-
-  const fmt = (n) => num(n).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const magnitud = {
-    'H-01': `${fechas.afectados} contratos, ${pct(fechas.afectados, fechas.evaluables).toFixed(2)} %, S/ ${fmt(fechas.monto)}`,
-    'H-02': `${ruc.invalidos} proveedores, ${pct(ruc.invalidos, nProv).toFixed(2)} %, ${rucContratos.contratos} contratos por S/ ${fmt(rucContratos.monto)}`,
-    'H-03': `${h.c_huerfanos} contratos y ${h.o_prov} órdenes huérfanos`,
-    'H-04': `${montosAnom} contratos, ${pct(montosAnom, nContr).toFixed(2)} %`,
-    'H-05': `${fracc.grupos} grupos, ${fracc.ordenes} órdenes, S/ ${fmt(fracc.monto)}`,
-    'H-06': `${Math.min(ctl.tablas_con_bitacora || 1, 3)} de 3 tablas con pista de auditoría`,
-    'H-07': `${unicidad.excedentes} registros, S/ ${fmt(unicidad.monto)}`,
-    'H-08': `${c.no_publicados} contratos sin publicar; objetos vacíos ${c.oltp_objeto_nulo} → ${c.pnda_objeto_nulo}`,
-  };
-  const condicion = {
-    'H-01': `De ${fechas.evaluables} contratos evaluables, ${fechas.afectados} incumplen al menos una regla: ${fechas.r1} con buena pro anterior a la convocatoria, ${fechas.r2} firmados antes de la buena pro y ${fechas.r3} con vigencia de cero días o negativa.`,
-    'H-02': `${ruc.invalidos} de ${nProv} proveedores tienen RUC inválido: ${ruc.dv} por dígito verificador, ${ruc.prefijo} por prefijo y ${ruc.longitud} por longitud. Tienen ${rucContratos.contratos} contratos por S/ ${fmt(rucContratos.monto)}.`,
-    'H-03': `${h.c_prov} contratos apuntan a proveedores que no existen (S/ ${fmt(h.c_prov_monto)}) y ${h.c_proc} a procesos que no existen (S/ ${fmt(h.c_proc_monto)}). Además, ${h.o_prov} órdenes apuntan a proveedores inexistentes (S/ ${fmt(h.o_prov_monto)}).`,
-    'H-04': `${montosAnom} contratos con problemas de monto: ${montos.nulos} vacíos, ${montos.negativos} negativos (S/ ${fmt(montos.negativos_monto)}), ${montos.ceros} en cero y ${montos.sobre_vr} que superan en más de 10 % el valor referencial (S/ ${fmt(montos.sobre_vr_monto)}).`,
-    'H-05': `${fracc.grupos} combinaciones entidad-proveedor-mes con dos o más contratos menores que juntos superan 8 UIT: ${fracc.ordenes} órdenes por S/ ${fmt(fracc.monto)}.`,
-    'H-06': remediado ? 'Tras R-05 la bitácora cubre las 3 tablas con usuario funcional, valor anterior y posterior; la aplicación no puede modificarla.' : 'La pista solo registra cambios y bajas en contratos, con el usuario genérico de conexión, y el usuario de la aplicación puede modificar la propia tabla de auditoría.',
-    'H-07': `${unicidad.excedentes} contratos aparecen más de una vez con el mismo número dentro de la misma entidad. Monto duplicado: S/ ${fmt(unicidad.monto)}.`,
-    'H-08': `${c.no_publicados} de ${nContr} contratos no llegan a los datos abiertos. Los objetos de contratación vacíos suben de ${c.oltp_objeto_nulo} a ${c.pnda_objeto_nulo} porque la limpieza borra textos con caracteres especiales.`,
-  };
-  const nivelDe = (cod) => factores.find((f) => f.cod === cod);
-  const hallazgos = Object.entries(FICHAS).map(([cod, f]) => {
-    const fac = f.factor ? nivelDe(f.factor) : null;
-    const logro = fac ? fac.logro : f.logroFijo;
-    return { cod, ...f, logro, calif: calif(logro), magnitud: magnitud[cod], condicion: condicion[cod], nivelFactor: fac ? fac.nivel : null };
-  });
-
-  const checklist = CHECKLIST.map((x) => {
-    const mejora = {
-      C02: ctl.restricciones > 0, C03: ctl.restricciones > 0, C04: ctl.restricciones > 0, C05: ctl.restricciones > 0,
-      C06: ctl.indice_unico > 0, C07: remediado, C08: remediado, C09: ctl.etl_control > 0, C10: ctl.etl_control > 0,
-      C18: remediado, C19: ctl.etl_control > 0,
-    }[x.cod];
-    if (!mejora) return { ...x, calif: calif(x.logro), remediado: false };
-    return { ...x, respuesta: 'Sí', tipo: 'Conformidad', logro: 100, calif: 'TL', remediado: true, observacion: `${x.observacion} → control instalado por la remediación` };
-  });
-  const cnt = (f) => checklist.filter(f).length;
-  const resumenLista = {
-    controles: checklist.length,
-    cumplen: cnt((x) => x.respuesta === 'Sí'), parciales: cnt((x) => x.respuesta === 'Parcial'), noCumplen: cnt((x) => x.respuesta === 'No'),
-    mayores: cnt((x) => x.tipo === 'No conformidad mayor'), menores: cnt((x) => x.tipo === 'No conformidad menor'),
-    observaciones: cnt((x) => x.tipo === 'Observación'), conformidades: cnt((x) => x.tipo === 'Conformidad'),
-    logroPromedio: +(checklist.reduce((s, x) => s + x.logro, 0) / checklist.length).toFixed(1),
-  };
-
-  // Inspección viva del catálogo estructural de PostgreSQL (FKs, CHECKs, UNIQUEs)
-  const catalogoRestricciones = (await pool.query(`
-    SELECT c.relname AS tabla, con.conname AS restriccion,
-           CASE con.contype WHEN 'p' THEN 'PRIMARY KEY' WHEN 'f' THEN 'FOREIGN KEY' WHEN 'c' THEN 'CHECK' WHEN 'u' THEN 'UNIQUE' END AS tipo,
-           con.convalidated AS validada,
-           pg_get_constraintdef(con.oid) AS definicion
-    FROM pg_constraint con
-    JOIN pg_class c ON c.oid = con.conrelid
-    JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE n.nspname = 'seace_lab'
-    ORDER BY c.relname, con.contype, con.conname`)).rows;
-
-  const tiposHall = (t) => hallazgos.filter((x) => x.tipo === t).length;
-  return {
-    generado: new Date().toISOString(),
-    remediado,
-    poblaciones: { proveedores: nProv, contratos: nContr, ordenes: nOrd, camposOltp: campOltp, camposPnda: campPnda },
-    pruebas, indices, factores,
-    puntaje: {
-      pgpcd, sobre: 5, logro: logroGlobal, calif: calif(logroGlobal), califNombre: califNombre[calif(logroGlobal)],
-      nivelCapacidad: Math.floor(pgpcd), dictamen: dictamenDe(pgpcd),
-    },
-    hallazgos,
-    resumenHallazgos: { total: hallazgos.length, mayores: tiposHall('No conformidad mayor'), menores: tiposHall('No conformidad menor'), observaciones: tiposHall('Observación') },
-    checklist, resumenLista,
-    catalogoRestricciones,
-    planAccion: PLAN_ACCION, objetivos: OBJETIVOS,
-  };
-}
-
-async function calcularBenford() {
-  const fuentes = [
-    { clave: 'ordenes', nombre: 'Órdenes de compra/servicio (contratos menores)', tabla: 'ordenes_compra', col: 'monto_orden' },
-    { clave: 'contratos', nombre: 'Contratos (montos adjudicados)', tabla: 'contratos', col: 'monto_adjudicado' },
-  ];
-  const out = [];
-  for (const f of fuentes) {
-    const rows = (await pool.query(BENFORD_SQL(f.tabla, f.col))).rows;
-    const n = rows.reduce((s, r) => s + r.observado, 0);
-    const tabla = rows.map((r) => {
-      const esperado = Math.log10(1 + 1 / r.digito);
-      const frecObs = r.observado / n;
-      return { digito: r.digito, observado: r.observado, frecObs, frecBenford: esperado, desviacionPp: (frecObs - esperado) * 100 };
-    });
-    const mad = tabla.reduce((s, t) => s + Math.abs(t.frecObs - t.frecBenford), 0) / 9;
-    const veredicto = mad < 0.006 ? 'conformidad cercana' : mad < 0.012 ? 'conformidad aceptable' : mad <= 0.015 ? 'conformidad marginal' : 'no conformidad';
-    out.push({ clave: f.clave, nombre: f.nombre, n, tabla, mad, veredicto });
-  }
-  return out;
-}
-
-// ---------- RESUMEN 360° DE LOS 10 EJES DEL TRABAJO FINAL ----------
-async function calcularResumen360() {
-  const [
-    eje01,
-    eje02,
-    eje03,
-    eje04,
-    eje05,
-    eje06,
-    eje07,
-    eje08,
-    eje09,
-    eje10,
-  ] = await Promise.all([
-    auditarEje01Accesos(pool),
-    auditarEje02Seguridad(pool, PORT),
-    calcularAuditoria(),
-    auditarEje04Logs(pool),
-    auditarEje05Cambios(pool, ROOT_DIR),
-    auditarEje06IntegridadCrud(pool),
-    auditarEje07Iso27001(pool),
-    auditarEje08Rendimiento(pool, mw),
-    auditarEje09Disponibilidad(pool),
-    auditarEje10Respaldo(pool, ROOT_DIR),
-  ]);
-
-  const ejes = [
-    { num: '01', id: 'eje01', titulo: 'Contraseñas y Permisos', subtitulo: 'Control de accesos RBAC, MFA, claves y SoD', score: eje01.score, indicador: `${eje01.kpis.usuarios_conformes}/${eje01.kpis.total_usuarios} usuarios conformes · ${eje01.kpis.cesados_activos} cesado activo` },
-    { num: '02', id: 'eje02', titulo: 'Auditoría de Seguridad', subtitulo: 'Cabeceras OWASP, Rate-Limit, SQLi/XSS y BD', score: eje02.score, indicador: `Hardening ${eje02.hardening_activo ? 'ACTIVO' : 'INACTIVO'} · ${eje02.cabeceras.filter((h) => h.presente).length}/6 cabeceras` },
-    { num: '03', id: 'eje03', titulo: 'Auditoría de Base de Datos', subtitulo: 'Duplicados, inconsistencias, RUC y Benford', score: eje03.puntaje.logro, indicador: `PGPCD ${eje03.puntaje.pgpcd}/5 · ${eje03.resumenHallazgos.total} hallazgos` },
-    { num: '04', id: 'eje04', titulo: 'Auditoría de Logs', subtitulo: 'Actividad y operaciones sospechosas (SIEM)', score: eje04.score, indicador: `${eje04.stats.total_eventos} eventos · ${eje04.alertas.length} alertas sospechosas` },
-    { num: '05', id: 'eje05', titulo: 'Auditoría de Cambios', subtitulo: 'Programas (SHA-256), DDL y configuraciones', score: eje05.score, indicador: `${eje05.kpis.cambios_sin_rfc} cambios sin RFC · ${eje05.kpis.programas_alterados} archivos alterados` },
-    { num: '06', id: 'eje06', titulo: 'Integridad de Datos (CRUD)', subtitulo: 'Operaciones CRUD y sellos criptográficos SHA-256', score: eje06.score, indicador: `${eje06.kpis.sellos_adulterados} sellos rotos · Anti-DELETE ${eje06.borrado_fisico_bloqueado ? 'ON' : 'OFF'}` },
-    { num: '07', id: 'eje07', titulo: 'Cumplimiento ISO 27001:2022', subtitulo: 'Evaluación Anexo A (Dominios 5, 6, 7 y 8)', score: eje07.score, indicador: `${eje07.totales.cumplen}/${eje07.totales.evaluados} controles cumplen · ${eje07.nivelMadurez}` },
-    { num: '08', id: 'eje08', titulo: 'Auditoría de Rendimiento', subtitulo: 'Latencia API (p95) y EXPLAIN ANALYZE SQL', score: eje08.score, indicador: `p95 ${eje08.http.p95_ms} ms · ${eje08.cuellos_detectados} cuellos Seq Scan` },
-    { num: '09', id: 'eje09', titulo: 'Auditoría de Disponibilidad', subtitulo: 'SLA, MTBF, MTTR y redundancia de servicios', score: eje09.score, indicador: `SLA ${eje09.kpis.disponibilidad_promedio_pct} % · ${eje09.kpis.servicios_operativos}/${eje09.kpis.servicios_totales} operativos` },
-    { num: '10', id: 'eje10', titulo: 'Auditoría de Respaldo', subtitulo: 'Backups .json.gz, SHA-256, RPO y prueba RTO', score: eje10.score, indicador: `RPO ${eje10.kpis.cumple_rpo ? 'OK' : 'VENCIDO'} (${eje10.kpis.antiguedad_ultimo_h} h) · RTO ${eje10.kpis.ultimo_rto_seg !== null ? eje10.kpis.ultimo_rto_seg + ' s' : 'Sin probar'}` },
-  ].map((e) => ({ ...e, calif: calif(e.score) }));
-
-  const scoreGlobal100 = Math.round(ejes.reduce((s, e) => s + e.score, 0) / ejes.length);
-  const notaSobre5 = +((scoreGlobal100 / 100) * 5).toFixed(2);
-  const dictamen360 = dictamenDe(notaSobre5);
-
-  return {
-    generado: new Date().toISOString(),
-    remediado: eje03.remediado && eje02.hardening_activo,
-    scoreGlobal100,
-    notaSobre5,
-    calif: calif(scoreGlobal100),
-    califNombre: califNombre[calif(scoreGlobal100)],
-    dictamen360,
-    iso27001Score: eje07.score,
-    pgpcdDatos: eje03.puntaje.pgpcd,
-    ejes,
-    calidadDatos: eje03,
-  };
 }
 
 // =====================================================================
