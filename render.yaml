@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: auditoria-back
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/estado
+    envVars:
+      - key: SEACE_LAB_DSN
+        value: postgres://postgres:seace_lab@127.0.0.1:5433/postgres
+      - key: CORS_ORIGIN
+        value: "*"

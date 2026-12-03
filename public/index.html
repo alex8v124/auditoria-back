@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="es-PE">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OECE · Centro Integral de Auditoría TI</title>
+  <meta name="description" content="Sistema SEACE y Centro Integral de Auditoría TI del OECE (Gobierno del Perú): 10 ejes de auditoría en tiempo real sobre PostgreSQL 16.15." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <a class="skip-link" href="#main-content">Ir al contenido</a>
+
+    <!-- Cabecera institucional Figma Make con botón hamburguesa de 3 líneas bien ubicado -->
+    <header class="topbar">
+      <div class="brand-group">
+        <button
+          type="button"
+          class="nav-toggle"
+          id="btn-nav-toggle"
+          title="Mostrar u ocultar menú"
+          aria-label="Mostrar u ocultar menú"
+          aria-expanded="true"
+          aria-controls="navigation"
+        >
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M3 6h18M3 12h18M3 18h18" />
+          </svg>
+        </button>
+
+        <a href="#resumen" class="brand" id="brand-home" aria-label="Estado Peruano · OECE · Ir al resumen ejecutivo">
+          <div class="state-brand">
+            <span class="peru-flag" aria-hidden="true"></span>
+            <span>
+              <strong>Estado Peruano</strong>
+              <small>Ministerio de Economía y Finanzas</small>
+            </span>
+          </div>
+          <span class="brand-divider"></span>
+          <div class="oece-brand">
+            <strong>OECE<span>.</span></strong>
+            <small>CONTRATACIONES PÚBLICAS</small>
+          </div>
+        </a>
+      </div>
+
+      <div class="topbar-right">
+        <div class="db-status" id="db-status-box">
+          <span class="live-icon" id="db-live-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <ellipse cx="12" cy="5" rx="8" ry="3" />
+              <path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
+            </svg>
+            <i></i>
+          </span>
+          <div>
+            <strong id="db-ver-txt">PostgreSQL 16.15</strong>
+            <small id="db-count-txt">Conectando…</small>
+          </div>
+        </div>
+
+        <span class="topbar-divider"></span>
+
+        <button type="button" class="shell-control theme-toggle" id="btn-theme-toggle" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
+          <span id="theme-ico"></span>
+          <span id="theme-lbl">Modo oscuro</span>
+        </button>
+
+        <div class="profile-wrap" id="profile-wrap">
+          <button type="button" class="profile-button" id="btn-profile" aria-expanded="false" aria-controls="role-picker">
+            <span class="avatar" id="prof-avatar">AD</span>
+            <span class="profile-copy">
+              <strong id="prof-name">admin.oti</strong>
+              <small id="prof-role">Cargando sesión…</small>
+            </span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          <div class="profile-menu" id="role-picker" hidden></div>
+        </div>
+      </div>
+    </header>
+
+    <div class="app-layout" id="app-layout">
+      <button type="button" class="nav-overlay" id="nav-overlay" aria-label="Cerrar navegación" hidden></button>
+
+      <!-- Barra lateral colapsable con el estilo editorial Figma Make -->
+      <aside class="sidebar" id="navigation">
+        <nav aria-label="Menú principal" id="sidebar-nav"></nav>
+        <div class="sidebar-foot">
+          <div>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 3h6m-5 0v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8" />
+            </svg>
+            <strong>Base PostgreSQL 16.15</strong>
+          </div>
+          <p>Ley N.° 32069 · RUC 20419026809</p>
+        </div>
+      </aside>
+
+      <!-- Contenido principal -->
+      <main id="main-content" class="main-content" tabIndex="-1">
+        <div class="page-top">
+          <div class="breadcrumb" aria-label="Ruta de navegación">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" />
+            </svg>
+            <a href="#resumen" id="crumb-home">Centro de auditoría</a>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+            <span id="crumb-current">Resumen Ejecutivo 360°</span>
+          </div>
+          <span class="pill tone-warn" id="top-status-pill"><span class="dot"></span><span>Estado encontrado · mejoras pendientes</span></span>
+        </div>
+
+        <section class="view active" id="view-resumen"></section>
+        <section class="view" id="view-operacion"></section>
+        <section class="view" id="view-eje01"></section>
+        <section class="view" id="view-eje02"></section>
+        <section class="view" id="view-eje03"></section>
+        <section class="view" id="view-eje04"></section>
+        <section class="view" id="view-eje05"></section>
+        <section class="view" id="view-eje06"></section>
+        <section class="view" id="view-eje07"></section>
+        <section class="view" id="view-eje08"></section>
+        <section class="view" id="view-eje09"></section>
+        <section class="view" id="view-eje10"></section>
+        <section class="view" id="view-remediacion"></section>
+        <section class="view" id="view-herramientas"></section>
+
+        <footer class="main-footer">
+          <span>OECE · Organismo Especializado para las Contrataciones Públicas Eficientes</span>
+          <span>ISO/IEC 27001:2022 · COBIT 2019 · ISO/IEC 25012 · PostgreSQL 16.15</span>
+        </footer>
+      </main>
+    </div>
+
+    <!-- Modal nativo de inicio de sesión real -->
+    <dialog class="modal" id="dlg-login" aria-label="Inicio de sesión SEACE">
+      <div class="modal-body">
+        <div class="detail-header">
+          <div>
+            <h2>Acceso institucional SEACE</h2>
+            <p>Autenticación real contra <code>seace_seguridad.usuarios</code>. Todos los intentos quedan registrados en el Eje 04.</p>
+          </div>
+          <button type="button" class="icon-button" id="btn-close-login" aria-label="Cerrar">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          </button>
+        </div>
+        <form id="form-login">
+          <div class="form-grid">
+            <label>Usuario institucional
+              <input type="text" id="inp-user" placeholder="admin.oti" autocomplete="off" required />
+            </label>
+            <label>Contraseña
+              <input type="password" id="inp-pass" placeholder="••••••••" autocomplete="off" required />
+            </label>
+          </div>
+          <p class="form-error" id="login-error" role="alert"></p>
+          <div class="account-list">
+            <div class="account-list-head">
+              <strong>Cuentas de laboratorio (clic para autocompletar)</strong>
+              <span>Autenticación real en BD</span>
+            </div>
+            <button type="button" class="cred-pick" data-u="admin.oti" data-p="Seace#2026!Oti">
+              <span class="avatar">AO</span><span><strong>admin.oti · Administrador OTI</strong><small>Sin MFA antes de remediar · Clave: Seace#2026!Oti</small></span>
+            </button>
+            <button type="button" class="cred-pick" data-u="auditor.oci" data-p="Aud$Oci2026!Sec">
+              <span class="avatar">OC</span><span><strong>auditor.oci · Auditor Interno OCI</strong><small>Solo lectura de los 10 ejes · Clave: Aud$Oci2026!Sec</small></span>
+            </button>
+            <button type="button" class="cred-pick" data-u="operador.mef" data-p="123456">
+              <span class="avatar">OM</span><span><strong>operador.mef · Operador Entidad (CRUD)</strong><small>Clave débil MD5 · Clave: 123456</small></span>
+            </button>
+            <button type="button" class="cred-pick" data-u="ex.especialista" data-p="oece2024">
+              <span class="avatar">EX</span><span><strong>ex.especialista · Personal CESADO</strong><small>Vulnerable antes / bloqueado 403 tras remediar · Clave: oece2024</small></span>
+            </button>
+            <button type="button" class="cred-pick" data-u="portal.ciudadano" data-p="Publico#2026!Pe">
+              <span class="avatar">CP</span><span><strong>portal.ciudadano · Consulta Pública</strong><small>Solo lectura (bloqueo 403 en CRUD) · Clave: Publico#2026!Pe</small></span>
+            </button>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="button" id="btn-cancel-login">Cancelar</button>
+            <button type="submit" class="button button-primary">Iniciar sesión</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+
+    <!-- Modal genérico reutilizable (Crear/Editar contrato, Scripts SQL, Confirmaciones) -->
+    <dialog class="modal" id="dlg-generic" aria-label="Ventana de diálogo">
+      <div class="modal-body" id="dlg-generic-body"></div>
+    </dialog>
+
+    <div class="toast-container" aria-live="polite">
+      <div class="toast" id="toast">
+        <span class="icon-tile tone-good" id="toast-ico"></span>
+        <span id="toast-txt"></span>
+      </div>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

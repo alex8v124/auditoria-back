@@ -1,0 +1,17 @@
+{
+  "name": "auditoria-seace-oece",
+  "version": "1.0.0",
+  "description": "Auditoría de calidad de datos del SEACE (OECE): validaciones A-F, Benford, hallazgos y remediación en ejecución",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "db": "node scripts/db-embedded.js",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down -v"
+  },
+  "dependencies": {
+    "embedded-postgres": "^16.15.0-beta.19",
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}

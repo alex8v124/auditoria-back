@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: 'OECE SEACE Auditoria'
+    orgId: 1
+    folder: 'OECE · SEACE'
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

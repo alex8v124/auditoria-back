@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<con:soapui-project activeEnvironment="Default" name="OECE_SEACE_Auditoria_SOAP" soapui-version="5.7.2" xmlns:con="http://eviware.com/soapui/config">
+  <con:description>Proyecto SoapUI para auditar el servicio SOAP 1.1 del SEACE (OECE · PIDE): validación de RUC SUNAT, verificación de sellos SHA-256, dictamen 360° y prueba de seguridad anti-XXE.</con:description>
+  <con:interface xsi:type="con:WsdlInterface" name="SeaceAuditoriaBinding" bindingName="{http://oece.gob.pe/seace/auditoria/v1}SeaceAuditoriaBinding" definition="http://localhost:3000/soap/seace?wsdl" soapVersion="1_1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <con:endpoints><con:endpoint>http://localhost:3000/soap/seace</con:endpoint></con:endpoints>
+    <con:operation name="ValidarRucSunat" action="http://oece.gob.pe/seace/auditoria/v1/ValidarRucSunat">
+      <con:call name="Prueba RUC OECE Valido">
+        <con:endpoint>http://localhost:3000/soap/seace</con:endpoint>
+        <con:request><![CDATA[<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:v1="http://oece.gob.pe/seace/auditoria/v1">
+  <soapenv:Header/>
+  <soapenv:Body>
+    <v1:ValidarRucSunatRequest><ruc>20419026809</ruc></v1:ValidarRucSunatRequest>
+  </soapenv:Body>
+</soapenv:Envelope>]]></con:request>
+      </con:call>
+    </con:operation>
+    <con:operation name="ConsultarContratoIntegridad" action="http://oece.gob.pe/seace/auditoria/v1/ConsultarContratoIntegridad">
+      <con:call name="Verificar Sello SHA-256 CT-00013-2025">
+        <con:endpoint>http://localhost:3000/soap/seace</con:endpoint>
+        <con:request><![CDATA[<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:v1="http://oece.gob.pe/seace/auditoria/v1">
+  <soapenv:Header/>
+  <soapenv:Body>
+    <v1:ConsultarContratoIntegridadRequest><numeroContrato>CT-00013-2025</numeroContrato></v1:ConsultarContratoIntegridadRequest>
+  </soapenv:Body>
+</soapenv:Envelope>]]></con:request>
+      </con:call>
+    </con:operation>
+    <con:operation name="ObtenerDictamenAuditoria" action="http://oece.gob.pe/seace/auditoria/v1/ObtenerDictamenAuditoria">
+      <con:call name="Consultar Dictamen 360">
+        <con:endpoint>http://localhost:3000/soap/seace</con:endpoint>
+        <con:request><![CDATA[<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:v1="http://oece.gob.pe/seace/auditoria/v1">
+  <soapenv:Header/>
+  <soapenv:Body>
+    <v1:ObtenerDictamenAuditoriaRequest/>
+  </soapenv:Body>
+</soapenv:Envelope>]]></con:request>
+      </con:call>
+    </con:operation>
+  </con:interface>
+</con:soapui-project>

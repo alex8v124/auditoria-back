@@ -1,0 +1,27 @@
+<!-- Reglas Wazuh / OSSEC para el Centro Integral de Auditoría SEACE (OECE) -->
+<group name="oece,seace,auditoria,">
+  <rule id="100501" level="10">
+    <match>LOGIN_FALLIDO|401</match>
+    <description>SEACE OECE: Intento fallido de autenticación detectado (ISO 27001 A.8.5).</description>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+  <rule id="100502" level="12" frequency="5" timeframe="120">
+    <if_matched_sid>100501</if_matched_sid>
+    <same_source_ip />
+    <description>SEACE OECE: Ataque de fuerza bruta sobre /api/auth/login (5+ fallos en 2 min).</description>
+    <mitre><id>T1110.001</id></mitre>
+  </rule>
+  <rule id="100503" level="12">
+    <match>SOAP_XXE_BLOQUEADO</match>
+    <description>SEACE OECE: Intento de inyección XML External Entity (XXE) bloqueado en servicio SOAP.</description>
+    <mitre><id>T1190</id></mitre>
+  </rule>
+  <rule id="100504" level="11">
+    <match>ACCESO_DENEGADO_RBAC|403</match>
+    <description>SEACE OECE: Violación de segregación/permisos RBAC bloqueada (HTTP 403).</description>
+  </rule>
+  <rule id="100505" level="13">
+    <match>BYPASS_TAMPERING|ADULTERADO</match>
+    <description>SEACE OECE: Discrepancia criptográfica SHA-256 en tabla seace_lab.contratos (Bypass BD).</description>
+  </rule>
+</group>
