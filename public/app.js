@@ -224,7 +224,8 @@ async function refrescarEstado() {
           <span><strong>${esc(c.username)}${!c.cuenta_activa ? ' [INACTIVA]' : ''}</strong><small>${esc(c.roles_txt)} · ${esc(c.nombre_completo)}</small></span>
           ${c.username === u.username ? ico('check', 15) : ''}
         </button>`).join('')}
-      <button type="button" class="login-link" id="btn-open-login-menu">${ico('enter', 16)} Probar inicio de sesión real</button>`;
+      <button type="button" class="login-link" id="btn-open-login-menu">${ico('enter', 16)} Pantalla de inicio de sesión</button>
+      <button type="button" class="login-link" id="btn-logout-menu">${ico('ban', 15)} Cerrar sesión</button>`;
   } catch (err) {
     $('#db-live-icon').className = 'live-icon offline';
     $('#db-ver-txt').textContent = 'Sin conexión BD';
@@ -247,9 +248,13 @@ document.addEventListener('click', (e) => {
 });
 $('#role-picker').addEventListener('click', async (e) => {
   if (e.target.closest('#btn-open-login-menu')) {
-    $('#role-picker').hidden = true;
-    $('#login-error').textContent = '';
-    $('#dlg-login').showModal();
+    location.href = 'login.html';
+    return;
+  }
+  if (e.target.closest('#btn-logout-menu')) {
+    localStorage.removeItem('seace_token');
+    localStorage.removeItem('seace_logged_in');
+    location.href = 'login.html';
     return;
   }
   const sw = e.target.closest('[data-switch]');
@@ -2015,13 +2020,19 @@ async function renderHerramientas() {
 
 /* ---------- ARRANQUE ---------- */
 (async function init() {
+  const qs = new URLSearchParams(location.search);
+  const hashId = location.hash.slice(1);
+  // Si el usuario entra a la raíz sin sesión iniciada ni enlace directo (?tab= o #vista), mostrar página completa de Login
+  if (!state.token && !qs.get('tab') && !hashId) {
+    location.replace('login.html');
+    return;
+  }
+
   aplicarTema(state.theme);
   syncNavVisibility();
   renderSidebar();
   await refrescarEstado();
 
-  const qs = new URLSearchParams(location.search);
-  const hashId = location.hash.slice(1);
   const target = qs.get('tab') || (VISTAS[hashId] ? hashId : 'resumen');
   const demo = qs.get('demo');
   if (qs.get('sub')) state.subTools = qs.get('sub');

@@ -74,6 +74,7 @@ app.use(mw.seguridadHttp);
 app.use(express.json());
 app.use(express.text({ type: ['text/xml', 'application/soap+xml', 'application/xml'], limit: '1mb' }));
 app.use(express.static(path.join(ROOT_DIR, 'public')));
+app.get('/login', (req, res) => res.sendFile(path.join(ROOT_DIR, 'public', 'login.html')));
 app.use(mw.contextoYTelemetria);
 
 const num = (x) => (x === null || x === undefined ? 0 : Number(x));
