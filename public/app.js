@@ -368,28 +368,28 @@ function statCard(label, value, detail, iconName, tone = 'blue') {
    VISTA 0: RESUMEN EJECUTIVO 360° (DISEÑO EXACTO FIGMA MAKE + DATOS REALES)
    ===================================================================== */
 function heroOrbitalSvg(pct, remediated) {
-  const c1 = remediated ? '#399f92' : '#d54e64';
-  const c2 = remediated ? '#a3e8cc' : '#ffd2bc';
+  const c1 = remediated ? '#269c6d' : '#d42020';
+  const c2 = remediated ? '#8de0ba' : '#f48a8a';
   return `<div class="hero-graphic" role="img" aria-label="Logro 360°: ${pct} %">
     <svg viewBox="0 0 330 270" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
         <pattern id="audit-dots" x="0" y="0" width="14" height="14" patternUnits="userSpaceOnUse">
-          <circle cx="2" cy="2" r="1" fill="#a7b8dd" opacity=".18"/>
+          <circle cx="2" cy="2" r="1" fill="#d4d1c8" opacity=".14"/>
         </pattern>
-        <radialGradient id="audit-glow"><stop stop-color="#334870" stop-opacity=".66"/><stop offset="1" stop-color="#1b2b4b" stop-opacity="0"/></radialGradient>
+        <radialGradient id="audit-glow"><stop stop-color="#45433e" stop-opacity=".42"/><stop offset="1" stop-color="#1c1c1b" stop-opacity="0"/></radialGradient>
         <linearGradient id="audit-ring" x1="0%" y1="100%" x2="100%" y2="0%"><stop stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
       </defs>
       <circle cx="183" cy="135" r="153" fill="url(#audit-glow)"/>
       <path d="M40 0h290v270H40z" fill="url(#audit-dots)"/>
-      <g stroke="#7890bf" fill="none">
-        <circle cx="183" cy="135" r="119" opacity=".21"/><circle cx="183" cy="135" r="106" opacity=".26" stroke-dasharray="2 6"/>
-        <circle cx="183" cy="135" r="94" opacity=".25"/><path d="M60 135h23m201 0h23M183 10v18m0 212v18" opacity=".27"/>
-        <path d="M95 52a120 120 0 0 1 53-31m110 209a120 120 0 0 0 35-43" opacity=".7" stroke-width="2"/>
+      <g stroke="#8c8982" fill="none">
+        <circle cx="183" cy="135" r="119" opacity=".2"/><circle cx="183" cy="135" r="106" opacity=".24" stroke-dasharray="2 6"/>
+        <circle cx="183" cy="135" r="94" opacity=".22"/><path d="M60 135h23m201 0h23M183 10v18m0 212v18" opacity=".25"/>
+        <path d="M95 52a120 120 0 0 1 53-31m110 209a120 120 0 0 0 35-43" opacity=".55" stroke-width="2"/>
       </g>
-      <circle cx="183" cy="135" r="77" fill="#17233b" fill-opacity=".9" stroke="#354462" stroke-width="8"/>
+      <circle cx="183" cy="135" r="77" fill="#181817" fill-opacity=".94" stroke="#363532" stroke-width="8"/>
       <circle cx="183" cy="135" r="77" pathLength="100" fill="none" stroke="url(#audit-ring)" stroke-width="8" stroke-dasharray="${pct} 100" stroke-linecap="round" transform="rotate(-90 183 135)"/>
-      <circle cx="183" cy="135" r="64" fill="none" stroke="#93a5c9" opacity=".18"/>
-      <g fill="#c4d1ed" opacity=".68"><circle cx="65" cy="135" r="3"/><circle cx="303" cy="135" r="3"/><circle cx="183" cy="17" r="2.5"/><circle cx="183" cy="254" r="2.5"/></g>
+      <circle cx="183" cy="135" r="64" fill="none" stroke="#9e9b94" opacity=".16"/>
+      <g fill="#c9c6be" opacity=".58"><circle cx="65" cy="135" r="3"/><circle cx="303" cy="135" r="3"/><circle cx="183" cy="17" r="2.5"/><circle cx="183" cy="254" r="2.5"/></g>
       <text x="183" y="141" text-anchor="middle" class="ring-number">${pct}<tspan class="ring-percent">%</tspan></text>
       <text x="183" y="164" text-anchor="middle" class="ring-label">LOGRO 360°</text>
     </svg>
@@ -1766,13 +1766,13 @@ function grafanaSparklineSvg(values, color = '#49c5b6', unit = '', maxFixed = nu
   const area = `${coords[0][0]},${h - pad} ${poly} ${coords[coords.length - 1][0]},${h - pad}`;
   const last = pts[pts.length - 1];
   return `<svg class="grafana-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
-    <line x1="${pad}" y1="${pad}" x2="${w - pad}" y2="${pad}" stroke="#25354f" stroke-dasharray="3 3" />
-    <line x1="${pad}" y1="${h / 2}" x2="${w - pad}" y2="${h / 2}" stroke="#25354f" stroke-dasharray="3 3" />
-    <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#25354f" />
+    <line x1="${pad}" y1="${pad}" x2="${w - pad}" y2="${pad}" stroke="#2f2f2b" stroke-dasharray="3 3" />
+    <line x1="${pad}" y1="${h / 2}" x2="${w - pad}" y2="${h / 2}" stroke="#2f2f2b" stroke-dasharray="3 3" />
+    <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#2f2f2b" />
     <polygon points="${area}" fill="${color}" fill-opacity="0.14" />
     <polyline points="${poly}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
     <circle cx="${coords[coords.length - 1][0]}" cy="${coords[coords.length - 1][1]}" r="4" fill="${color}" />
-    <text x="${w - pad}" y="22" text-anchor="end" fill="#dce7f9" font-size="12" font-family="JetBrains Mono, monospace" font-weight="700">${fmt(last)}${esc(unit)}</text>
+    <text x="${w - pad}" y="22" text-anchor="end" fill="#eceae4" font-size="12" font-family="JetBrains Mono, monospace" font-weight="700">${fmt(last)}${esc(unit)}</text>
   </svg>`;
 }
 
@@ -1838,15 +1838,15 @@ async function renderHerramientas() {
             </div>
             <div class="grafana-panel">
               <div class="grafana-panel-head"><h3>Memoria RSS del Servidor Node.js (MB)</h3><span>seace_nodejs_memory_rss_bytes</span></div>
-              ${grafanaSparklineSvg(hist.map((x) => x.rssMb), '#60a5fa', ' MB')}
+              ${grafanaSparklineSvg(hist.map((x) => x.rssMb), '#d6d2c7', ' MB')}
             </div>
             <div class="grafana-panel">
               <div class="grafana-panel-head"><h3>Puntaje Integral por Eje (01–10)</h3><span>seace_axis_score</span></div>
               <div style="display:grid;gap:6px;margin-top:4px">
                 ${s.ejes.map((e) => `<div style="display:grid;grid-template-columns:130px 1fr 42px;gap:8px;align-items:center;font-size:11px">
-                  <span style="color:#c9d6ed;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${e.id} · ${esc(e.nombre.replace('Auditoría de ', ''))}</span>
-                  <div style="height:6px;background:#24334d;border-radius:99px;overflow:hidden"><div style="height:100%;width:${e.score100}%;background:${e.score100 >= 80 ? '#34d399' : e.score100 >= 45 ? '#f59e0b' : '#f43f5e'}"></div></div>
-                  <strong style="text-align:right;font-family:var(--mono);color:#eef4ff">${e.score100}%</strong>
+                  <span style="color:#ccc9c0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${e.id} · ${esc(e.nombre.replace('Auditoría de ', ''))}</span>
+                  <div style="height:6px;background:#2d2d2a;border-radius:99px;overflow:hidden"><div style="height:100%;width:${e.score100}%;background:${e.score100 >= 80 ? '#3fb885' : e.score100 >= 45 ? '#e0a938' : '#dc3535'}"></div></div>
+                  <strong style="text-align:right;font-family:var(--mono);color:#f2f0ea">${e.score100}%</strong>
                 </div>`).join('')}
               </div>
             </div>
