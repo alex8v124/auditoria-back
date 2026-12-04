@@ -470,7 +470,11 @@ app.post('/api/reset', mw.requierePermiso(['REMEDIACION_EJECUTAR', 'AUDITORIA_PR
 }));
 
 // 6. Integraciones y Herramientas de Auditoría TI (Prometheus/Grafana, SOAP/WSDL, SIEM CEF/ECS/Wazuh, OWASP ZAP/OpenAPI/SARIF, pgAudit/CAAT)
-const baseUrlOf = (req) => `${req.protocol}://${req.get('host')}`;
+const baseUrlOf = (req) => {
+  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+  const host = String(req.headers['x-forwarded-host'] || req.get('host') || `localhost:${PORT}`).split(',')[0].trim();
+  return `${proto}://${host}`;
+};
 
 app.get('/metrics', asyncH(async (req, res) => {
   req._skipAutoLog = true;

@@ -73,7 +73,7 @@ export const SOAP_PRESETS = {
   xxe: {
     label: 'Prueba Ataque XXE (OWASP XML)',
     xml: `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE foo [ <!ENTITY xxe SYSTEM "file:///etc/passwd"> ]>
+<!DOCTYPE foo [ <!ENTITY xxe SYSTEM "urn:oece:audit:xxe-test"> ]>
 <soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:v1="http://oece.gob.pe/seace/auditoria/v1">
   <soapenv:Body>
     <v1:ValidarRucSunatRequest><ruc>&xxe;</ruc></v1:ValidarRucSunatRequest>

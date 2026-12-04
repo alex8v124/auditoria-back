@@ -5,8 +5,14 @@
 import { SOAP_PRESETS, scoreTone } from '../core/config.js';
 import { $, esc, fmt, int, ico, pill, loading, pageHead, statCard, grafanaSparklineSvg, toast, copiarTexto } from '../ui/components.js';
 
+let grafanaTimer = null;
+function detenerAutoRefresco() {
+  if (grafanaTimer) { clearInterval(grafanaTimer); grafanaTimer = null; }
+}
+
 export async function renderHerramientasView(v, ctx) {
   const { toolsService, store } = ctx;
+  detenerAutoRefresco();
   const tabs = [
     ['grafana', 'Grafana & Prometheus'],
     ['soap', 'SOAP / WSDL & SoapUI'],
@@ -50,10 +56,16 @@ export async function renderHerramientasView(v, ctx) {
           <div class="detail-header">
             <div><h2>Panel de observabilidad en vivo (Grafana / Prometheus)</h2><p>Alimenta directamente a <strong>Prometheus</strong> desde <code>GET /metrics</code> y se importa con 1 clic en <strong>Grafana</strong>.</p></div>
             <div class="action-row">
+              <button type="button" class="button ${store.grafanaLive ? 'button-primary' : ''}" id="btn-prom-live">${ico('activity', 15)} ${store.grafanaLive ? 'En vivo (cada 5 s) · Pausar' : 'Activar vivo (5 s)'}</button>
               <button type="button" class="button" id="btn-prom-refresh">${ico('refresh', 15)} Muestrear ahora</button>
               <a class="button" href="/metrics" target="_blank">${ico('code', 15)} Ver /metrics</a>
               <a class="button button-primary" href="/api/herramientas/grafana/dashboard.json" download>${ico('download', 15)} Descargar Dashboard Grafana (.json)</a>
             </div>
+          </div>
+
+          <div class="reading-note">
+            ${ico('info', 15)}
+            <p><strong>Endpoint Prometheus público (compatible con Grafana Cloud / local):</strong> <code>${esc(location.origin)}/metrics</code></p>
           </div>
 
           <div class="grafana-grid">
@@ -90,7 +102,14 @@ export async function renderHerramientasView(v, ctx) {
           </div>
         </section>`;
       $('#btn-prom-refresh', body).onclick = () => renderHerramientasView(v, ctx);
+      $('#btn-prom-live', body).onclick = () => { store.grafanaLive = !store.grafanaLive; renderHerramientasView(v, ctx); };
       $('#btn-copy-prom', body).onclick = (ev) => copiarTexto(data.prometheusText, ev.currentTarget);
+      if (store.grafanaLive) {
+        grafanaTimer = setInterval(() => {
+          if (store.page === 'herramientas' && store.subTools === 'grafana') renderHerramientasView(v, ctx);
+          else detenerAutoRefresco();
+        }, 5000);
+      }
     } else if (store.subTools === 'soap') {
       const preset = SOAP_PRESETS[store.soapPreset] || SOAP_PRESETS.ruc;
       body.innerHTML = `
@@ -129,8 +148,12 @@ export async function renderHerramientasView(v, ctx) {
           const xmlIn = $('#soap-req-xml', body).value;
           const t0 = performance.now();
           const r = await toolsService.enviarSoap(xmlIn);
-          store.soapRes = { status: r.status, ms: Math.round(performance.now() - t0), xml: r.text };
-          toast(r.status === 200 ? 'Respuesta SOAP 1.1 recibida desde PostgreSQL' : 'SOAP Fault: ataque XXE bloqueado y registrado en Eje 04', r.status === 200 ? 'good' : 'err');
+          const esHtmlWaf = r.status === 403 && /<!DOCTYPE html/i.test(r.text);
+          const xmlLimpio = esHtmlWaf
+            ? '<!-- Bloqueado en capa perimetral WAF Cloud (HTTP 403) antes de llegar al backend -->\n<soap:Fault>\n  <faultcode>WAF.PerimeterBlock</faultcode>\n  <faultstring>Payload XXE/archivo bloqueado automáticamente por el WAF perimetral de Render/Cloudflare (HTTP 403).</faultstring>\n</soap:Fault>'
+            : r.text;
+          store.soapRes = { status: r.status, ms: Math.round(performance.now() - t0), xml: xmlLimpio };
+          toast(r.status === 200 ? 'Respuesta SOAP 1.1 recibida desde PostgreSQL' : 'Ataque XXE bloqueado y auditado (OWASP XML Security)', r.status === 200 ? 'good' : 'err');
           renderHerramientasView(v, ctx);
         }
       };

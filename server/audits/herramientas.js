@@ -86,6 +86,22 @@ async function recolectarSnapshotMetricas(pool, mw, calcularResumen360) {
     },
   };
 
+  // Si es el primer muestreo tras arranque en frío, sembrar la curva con las últimas latencias HTTP reales del servidor
+  if (telemetryHistory.length === 0 && Array.isArray(tel.recientes) && tel.recientes.length > 1) {
+    const recientes = tel.recientes.slice(-8);
+    recientes.forEach((item, idx) => {
+      telemetryHistory.push({
+        label: `t-${recientes.length - idx}`,
+        p95Ms: Number(item.ms || snap.http.p95Ms),
+        mediaMs: Number(item.ms || snap.http.mediaMs),
+        rssMb: snap.node.rssMb,
+        cacheHit: snap.pg.cacheHit,
+        score360: snap.scoreGlobal100,
+        slaPct: snap.continuidad.slaPct,
+      });
+    });
+  }
+
   telemetryHistory.push({
     label: snap.label,
     p95Ms: snap.http.p95Ms,
