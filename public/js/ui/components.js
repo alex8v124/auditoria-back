@@ -1,13 +1,13 @@
 /* =====================================================================
    SRP · Primitivas de UI puras, formateadores, íconos SVG, toast y modales
    ===================================================================== */
-import { TONE_LABELS, scoreTone } from '../core/config.js';
+import { calificar } from '../core/config.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-export const fmt = (n, d = 2) => (n === null || n === undefined || n === '' ? '—' : Number(n).toLocaleString('es-PE', { minimumFractionDigits: d, maximumFractionDigits: d }));
-export const int = (n) => Number(n ?? 0).toLocaleString('es-PE');
+export const fmt = (n, d = 2) => (n === null || n === undefined || n === '' ? '—' : new Intl.NumberFormat('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: true }).format(Number(n)));
+export const int = (n) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: true }).format(Number(n ?? 0));
 export const fch = (d) => (d ? String(d).replace('T', ' ').slice(0, 19) : '—');
 export const fchCorta = (d) => (d ? String(d).slice(0, 10) : '—');
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -75,14 +75,25 @@ export const pageHead = (eyebrow, title, desc, rightHtml = '') => `
     ${rightHtml}
   </div>`;
 
-export const scoreChip = (score, nota5 = null) => {
-  const t = scoreTone(score);
+export const scoreChip = (score) => {
+  const c = calificar(score);
   return `<div class="surface score-chip">
-    <strong>${nota5 !== null ? fmt(nota5) : score + ' %'}</strong>
-    <small>${nota5 !== null ? '/ 5' : 'Logro'}</small>
-    ${pill(TONE_LABELS[t], t, true)}
+    <strong>${Math.round(Number(score ?? 0))}</strong>
+    <small>/ 100</small>
+    ${pill(`${c.sigla} · ${c.texto}`, c.tone, true)}
   </div>`;
 };
+
+export function copiarTexto(txt, btn) {
+  navigator.clipboard?.writeText(txt).then(() => {
+    toast('Contenido copiado al portapapeles');
+    if (btn) {
+      const orig = btn.innerHTML;
+      btn.textContent = 'Copiado ✓';
+      setTimeout(() => { btn.innerHTML = orig; }, 1600);
+    }
+  }).catch(() => toast('No se pudo copiar automáticamente', 'err'));
+}
 
 export const statCard = (label, value, detail, iconName, tone = 'blue') => `<div class="surface stat-card">
   <span class="icon-tile tone-${tone}">${ico(iconName, 16)}</span>

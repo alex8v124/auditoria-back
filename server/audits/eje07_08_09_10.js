@@ -65,11 +65,11 @@ async function auditarEje07Iso27001(pool) {
     { codigo: 'A.6.5',  dominio: '6. Personas', nombre: 'Responsabilidades tras la terminación o cambio de empleo', aplicable: true,
       estado: est(ind.cesados_activos === 0), evidencia: ind.cesados_activos === 0 ? 'Todas las cuentas de personal cesado están deshabilitadas' : `${ind.cesados_activos} cuenta(s) de ex-servidor CESADO permanecen activas` },
 
-    // Dominio 7: Controles Físicos
-    { codigo: 'A.7.1',  dominio: '7. Físicos', nombre: 'Perímetros de seguridad física (Sede Central OECE)', aplicable: true,
-      estado: 'CUMPLE', evidencia: 'Control biométrico y vigilancia 24×7 en sede Jesús María (declarado en SoA)' },
-    { codigo: 'A.7.8',  dominio: '7. Físicos', nombre: 'Emplazamiento y protección de equipos de procesamiento', aplicable: true,
-      estado: 'CUMPLE', evidencia: 'Servidores en gabinete climatizado con UPS y grupo electrógeno' },
+    // Dominio 7: Controles Físicos (delegados a proveedor cloud en prototipo Vercel/Render)
+    { codigo: 'A.7.1',  dominio: '7. Físicos', nombre: 'Perímetros de seguridad física (infraestructura)', aplicable: false,
+      estado: 'NO_APLICA', evidencia: 'Prototipo alojado en infraestructura cloud gestionada (Vercel/Render); control físico delegado al proveedor' },
+    { codigo: 'A.7.8',  dominio: '7. Físicos', nombre: 'Emplazamiento y protección de equipos de procesamiento', aplicable: false,
+      estado: 'NO_APLICA', evidencia: 'Contenedores gestionados en nube; no aplica verificación física in situ en entorno de laboratorio' },
 
     // Dominio 8: Controles Tecnológicos
     { codigo: 'A.8.2',  dominio: '8. Tecnológicos', nombre: 'Derechos de acceso privilegiado (BD y aplicación)', aplicable: true,
@@ -85,7 +85,8 @@ async function auditarEje07Iso27001(pool) {
       estado: est(ind.bitacora_inmutable && ind.anti_delete, true),
       evidencia: ind.bitacora_inmutable ? 'Logs HTTP + Triggers JSONB en 3 tablas críticas + bloqueo DELETE físico' : 'Logs HTTP activos, pero falta bitácora inmutable en las 3 tablas críticas' },
     { codigo: 'A.8.16', dominio: '8. Tecnológicos', nombre: 'Actividades de monitoreo (detección de anomalías)', aplicable: true,
-      estado: 'CUMPLE', evidencia: '5 reglas analíticas SIEM activas sobre seace_ops.logs_actividad' },
+      estado: est(ind.bitacora_inmutable, true),
+      evidencia: ind.bitacora_inmutable ? '5 reglas SIEM activas + bitácora inmutable y alertas operativas' : '5 reglas SIEM activas; pendiente procedimiento formal de respuesta a alertas (H-LG-01)' },
     { codigo: 'A.8.24', dominio: '8. Tecnológicos', nombre: 'Uso de criptografía (SCRYPT, SCRAM-SHA-256 y sellos SHA-256)', aplicable: true,
       estado: est(ind.hashes_debiles === 0 && ind.sellos_rotos === 0, ind.sellos_rotos === 0 || ind.hashes_debiles === 0),
       evidencia: `Hashes débiles: ${ind.hashes_debiles} · Sellos CRUD SHA-256 rotos: ${ind.sellos_rotos}` },
@@ -95,32 +96,37 @@ async function auditarEje07Iso27001(pool) {
       estado: est(ind.cambios_sin_rfc === 0), evidencia: ind.cambios_sin_rfc === 0 ? '100 % de cambios vinculados a RFC aprobado y manifiesto SHA-256 íntegro' : `${ind.cambios_sin_rfc} cambio(s) en producción sin ticket RFC aprobado` },
   ].map((c) => ({ ...c, puntaje: pts(c.estado) }));
 
+  const evaluables = controles.filter((c) => c.aplicable);
   const dominiosNombres = ['5. Organizacionales', '6. Personas', '7. Físicos', '8. Tecnológicos'];
   const porDominio = dominiosNombres.map((dom) => {
     const sub = controles.filter((c) => c.dominio === dom);
-    const prom = Math.round(sub.reduce((s, c) => s + c.puntaje, 0) / sub.length);
+    const subEv = sub.filter((c) => c.aplicable);
+    const prom = subEv.length ? Math.round(subEv.reduce((s, c) => s + c.puntaje, 0) / subEv.length) : null;
     return {
       dominio: dom,
       controles: sub.length,
-      cumplen: sub.filter((c) => c.estado === 'CUMPLE').length,
-      parciales: sub.filter((c) => c.estado === 'PARCIAL').length,
-      no_cumplen: sub.filter((c) => c.estado === 'NO_CUMPLE').length,
+      aplicables: subEv.length,
+      cumplen: subEv.filter((c) => c.estado === 'CUMPLE').length,
+      parciales: subEv.filter((c) => c.estado === 'PARCIAL').length,
+      no_cumplen: subEv.filter((c) => c.estado === 'NO_CUMPLE').length,
+      no_aplica: sub.filter((c) => !c.aplicable).length,
       porcentaje: prom,
     };
   });
 
-  const score = Math.round(controles.reduce((s, c) => s + c.puntaje, 0) / controles.length);
+  const score = Math.round(evaluables.reduce((s, c) => s + c.puntaje, 0) / evaluables.length);
   const nivelMadurez = score >= 85 ? 'Nivel 4 · Gestionado y Medido' : score >= 70 ? 'Nivel 3 · Definido' : score >= 50 ? 'Nivel 2 · Repetible' : 'Nivel 1 · Inicial / Ad-hoc';
 
   return {
-    norma: 'ISO/IEC 27001:2022 (Anexo A — 93 controles, 20 controles aplicables auditados)',
+    norma: 'ISO/IEC 27001:2022 (Anexo A — 18 controles aplicables verificados · 2 físicos delegados a nube)',
     score,
     nivelMadurez,
     totales: {
-      evaluados: controles.length,
-      cumplen: controles.filter((c) => c.estado === 'CUMPLE').length,
-      parciales: controles.filter((c) => c.estado === 'PARCIAL').length,
-      no_cumplen: controles.filter((c) => c.estado === 'NO_CUMPLE').length,
+      evaluados: evaluables.length,
+      cumplen: evaluables.filter((c) => c.estado === 'CUMPLE').length,
+      parciales: evaluables.filter((c) => c.estado === 'PARCIAL').length,
+      no_cumplen: evaluables.filter((c) => c.estado === 'NO_CUMPLE').length,
+      no_aplica: controles.filter((c) => !c.aplicable).length,
     },
     porDominio,
     controles,
@@ -226,7 +232,8 @@ async function auditarEje08Rendimiento(pool, mw) {
     ORDER BY seq_scan DESC`)).rows;
 
   const cuellos = planes.filter((p) => p.cuello_botella).length;
-  const score = Math.max(30, 100 - cuellos * 15 - (http.p95_ms > 250 ? 15 : 0));
+  // Usa mediana p50 (excluye picos de arranque en frío) para evitar fluctuación entre recargas
+  const score = Math.max(30, 100 - cuellos * 15 - (http.p50_ms > 300 ? 15 : 0));
 
   return {
     score,

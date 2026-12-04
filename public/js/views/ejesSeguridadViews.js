@@ -1,16 +1,20 @@
 /* =====================================================================
    SRP + DIP · Vistas de Ejes 01 a 06 (Accesos, Seguridad, BD, Logs, Cambios, Integridad CRUD)
    ===================================================================== */
-import { $, esc, fmt, int, fch, ico, pill, kw, loading, pageHead, scoreChip, statCard, tablaSqlResult, toast } from '../ui/components.js';
+import { $, esc, fmt, int, fch, ico, pill, kw, loading, pageHead, scoreChip, statCard, tablaSqlResult, toast, copiarTexto } from '../ui/components.js';
 
-export async function renderEje01View(v, { auditService }) {
+export async function renderEje01View(v, ctx) {
+  const { auditService, store } = ctx;
   v.innerHTML = loading();
   const d = await auditService.getEje01();
   const k = d.kpis, pol = d.politica;
+  const f = store.eje01Filter || 'all';
+  const usuariosVis = f === 'ok' ? d.usuarios.filter((u) => u.cumple) : f === 'bad' ? d.usuarios.filter((u) => !u.cumple) : d.usuarios;
+
   v.innerHTML = `
     ${pageHead('EJE 01 · CONTROL DE ACCESOS', 'Auditoría de contraseñas y permisos',
       `Política vigente: longitud ≥ ${pol.longitud_minima}, algoritmo ${pol.algoritmo_hash_minimo}, rotación ≤ ${pol.max_dias_vigencia} días y MFA obligatorio en roles privilegiados.`,
-      scoreChip(d.score, +(d.score / 20).toFixed(1)))}
+      scoreChip(d.score))}
 
     <div class="stat-grid stat-grid-6">
       ${statCard('Conformes', `${k.usuarios_conformes}/${k.total_usuarios}`, 'Cumplen política vigente', 'check', 'good')}
@@ -22,11 +26,18 @@ export async function renderEje01View(v, { auditService }) {
     </div>
 
     <section class="surface detail-panel">
-      <div class="detail-header"><div><h2>Evaluación individual de usuarios y contraseñas</h2><p>Cruce real sobre <code>seace_seguridad.usuarios</code> y roles asignados.</p></div></div>
+      <div class="detail-header">
+        <div><h2>Evaluación individual de usuarios y contraseñas</h2><p>Cruce real sobre <code>seace_seguridad.usuarios</code> y roles asignados.</p></div>
+        <div class="axis-filters" id="eje01-filters">
+          <button type="button" class="legend-item" data-f="all" aria-pressed="${f === 'all'}">Todos <strong>${d.usuarios.length}</strong></button>
+          <button type="button" class="legend-item good" data-f="ok" aria-pressed="${f === 'ok'}"><i></i>Conformes <strong>${k.usuarios_conformes}</strong></button>
+          <button type="button" class="legend-item bad" data-f="bad" aria-pressed="${f === 'bad'}"><i></i>Con hallazgos <strong>${d.usuarios.length - k.usuarios_conformes}</strong></button>
+        </div>
+      </div>
       <div class="table-scroll"><table>
         <thead><tr><th>Usuario</th><th>Servidor / Unidad</th><th>Vínculo</th><th>Hash</th><th class="right">Long.</th><th class="right">Antigüedad</th><th>MFA</th><th>Roles</th><th>Estado</th></tr></thead>
         <tbody>
-          ${d.usuarios.map((u) => `<tr class="${u.cumple ? '' : 'row-alert'}">
+          ${usuariosVis.map((u) => `<tr class="${u.cumple ? '' : 'row-alert'}">
             <td class="mono"><strong>${esc(u.username)}</strong></td>
             <td><span class="cell-stack"><strong>${esc(u.nombre_completo)}</strong><small>${esc(u.unidad)}</small></span></td>
             <td>${pill(u.estado_laboral + (u.cuenta_activa ? '' : ' · OFF'), u.estado_laboral === 'ACTIVO' ? 'good' : u.cuenta_activa ? 'bad' : 'neutral')}</td>
@@ -34,7 +45,7 @@ export async function renderEje01View(v, { auditService }) {
             <td class="num">${u.longitud_clave}</td><td class="num">${u.dias_antiguedad} d</td>
             <td>${pill(u.mfa_habilitado ? 'MFA ON' : 'MFA OFF', u.mfa_habilitado ? 'good' : 'warn')}</td>
             <td class="mono">${esc(u.roles.join(', '))}</td>
-            <td>${u.cumple ? pill('Conforme', 'good', true) : u.hallazgos.map((h) => pill(h, 'bad')).join(' ')}</td>
+            <td class="wrap-cell">${u.cumple ? pill('Conforme', 'good', true) : u.hallazgos.map((h) => pill(h, 'bad')).join(' ')}</td>
           </tr>`).join('')}
         </tbody>
       </table></div>
@@ -48,7 +59,7 @@ export async function renderEje01View(v, { auditService }) {
           <tbody>
             ${d.matrizRoles.map((r) => `<tr>
               <td><span class="cell-stack"><strong class="mono">${esc(r.codigo_rol)}</strong><small>${esc(r.nombre_rol)}</small></span></td>
-              <td class="num">${r.usuarios_asignados}</td><td class="mono">${esc(r.permisos.join(', '))}</td>
+              <td class="num">${r.usuarios_asignados}</td><td class="mono wrap-cell">${esc(r.permisos.join(', '))}</td>
             </tr>`).join('')}
           </tbody>
         </table></div>
@@ -60,12 +71,17 @@ export async function renderEje01View(v, { auditService }) {
           <tbody>
             ${d.grantsBd.map((g) => {
               const malo = g.grantee === 'rol_reportes_publico' && /INSERT|UPDATE|DELETE/.test(g.privilegios);
-              return `<tr class="${malo ? 'row-alert' : ''}"><td class="mono"><strong>${esc(g.grantee)}</strong></td><td class="mono">${esc(g.table_schema)}.${esc(g.table_name)}</td><td>${malo ? pill('EXCESO: ' + g.privilegios, 'bad') : `<span class="mono">${esc(g.privilegios)}</span>`}</td></tr>`;
+              return `<tr class="${malo ? 'row-alert' : ''}"><td class="mono"><strong>${esc(g.grantee)}</strong></td><td class="mono">${esc(g.table_schema)}.${esc(g.table_name)}</td><td class="wrap-cell">${malo ? pill('EXCESO: ' + g.privilegios, 'bad') : `<span class="mono">${esc(g.privilegios)}</span>`}</td></tr>`;
             }).join('')}
           </tbody>
         </table></div>
       </section>
     </div>`;
+
+  $('#eje01-filters', v).onclick = (e) => {
+    const b = e.target.closest('[data-f]');
+    if (b) { store.eje01Filter = b.dataset.f; renderEje01View(v, ctx); }
+  };
 }
 
 const renderSimSegHtml = (s) => `<div class="scenario-grid">
@@ -83,7 +99,7 @@ export async function renderEje02View(v, ctx) {
   v.innerHTML = `
     ${pageHead('EJE 02 · SEGURIDAD APLICATIVA Y DE MOTOR', 'Auditoría de seguridad',
       'Inspección real en bucle HTTP de cabeceras OWASP, controles anti-SQLi/XSS/Fuerza bruta y parámetros criptográficos de PostgreSQL.',
-      scoreChip(d.score, +(d.score / 20).toFixed(1)))}
+      scoreChip(d.score))}
 
     <section class="surface detail-panel">
       <div class="detail-header">
@@ -163,7 +179,7 @@ export async function renderEje03View(v, ctx) {
   v.innerHTML = `
     ${pageHead('EJE 03 · CALIDAD E INTEGRIDAD EN BASE DE DATOS', 'Auditoría de base de datos',
       `Duplicados, inconsistencias y datos sin validar · PGPCD ${fmt(a.puntaje.pgpcd)} / 5 (${a.puntaje.dictamen}) · COBIT APO14/DSS06 e ISO/IEC 25012.`,
-      scoreChip(a.puntaje.logro, a.puntaje.pgpcd))}
+      scoreChip(a.puntaje.logro))}
     <div class="tabs" id="eje03-tabs">
       ${subtabs.map(([k, lbl]) => `<button type="button" data-sub="${k}" aria-pressed="${store.subEje03 === k}">${lbl}</button>`).join('')}
     </div>
@@ -196,7 +212,10 @@ export async function renderEje03View(v, ctx) {
           </div>
           <div>
             <div class="sql-block">
-              <div class="code-caption">${ico('code', 14)} VAL-${cur.id} · ${esc(cur.objetivo)}</div>
+              <div class="code-head-row">
+                <div class="code-caption">${ico('code', 14)} VAL-${cur.id} · ${esc(cur.objetivo)}</div>
+                <button type="button" class="copy-btn" id="btn-copy-sql">Copiar SQL</button>
+              </div>
               <pre>${kw(cur.sql)}</pre>
               <div class="action-row">
                 <button type="button" class="button button-primary" id="btn-run-one-val">${ico('play', 15)} Ejecutar en PostgreSQL</button>
@@ -208,6 +227,8 @@ export async function renderEje03View(v, ctx) {
         </div>
       </section>`;
     body.onclick = async (e) => {
+      const cp = e.target.closest('#btn-copy-sql');
+      if (cp) { copiarTexto(cur.sql, cp); return; }
       const s = e.target.closest('[data-selval]');
       if (s) { store.selValId = s.dataset.selval; renderEje03View(v, ctx); return; }
       if (e.target.closest('#btn-run-one-val')) {
@@ -280,7 +301,7 @@ export async function renderEje04View(v, ctx, filtro = '') {
   v.innerHTML = `
     ${pageHead('EJE 04 · REGISTROS DE ACTIVIDAD Y SIEM', 'Auditoría de logs',
       `Bitácora inmutable de triggers: ${d.bitacoraInmutable ? 'ACTIVA (seace_auditoria.bitacora)' : 'PENDIENTE'} · 5 reglas automáticas de detección de operaciones sospechosas.`,
-      scoreChip(d.score, +(d.score / 20).toFixed(1)))}
+      scoreChip(d.score))}
 
     <div class="stat-grid stat-grid-6">
       ${statCard('Eventos', int(s.total_eventos), 'Total registrados', 'logs', 'blue')}
@@ -333,7 +354,7 @@ export async function renderEje05View(v, ctx) {
   v.innerHTML = `
     ${pageHead('EJE 05 · GESTIÓN DE CAMBIOS', 'Auditoría de cambios',
       'Verifica quién modifica los programas (firmas SHA-256 en disco), las configuraciones/DDL (tickets RFC y Event Trigger) y los datos (antes/después).',
-      scoreChip(d.score, +(d.score / 20).toFixed(1)))}
+      scoreChip(d.score))}
 
     <div class="stat-grid stat-grid-4">
       ${statCard('Programas íntegros', `${k.programas_integros}/${k.archivos_monitoreados}`, 'Hash SHA-256 en disco', 'code', alt ? 'bad' : 'good')}
@@ -396,7 +417,7 @@ export async function renderEje06View(v, ctx) {
   v.innerHTML = `
     ${pageHead('EJE 06 · INTEGRIDAD CRIPTOGRÁFICA CRUD', 'Auditoría de integridad de datos (CRUD)',
       `Bloqueo anti-DELETE físico: ${d.borrado_fisico_bloqueado ? 'ACTIVO (SEACE-CRUD-001)' : 'INACTIVO'} · Recálculo SHA-256 fila por fila en PostgreSQL.`,
-      scoreChip(d.score, +(d.score / 20).toFixed(1)))}
+      scoreChip(d.score))}
 
     <div class="stat-grid stat-grid-5">
       ${statCard('Sellados', String(k.registros_sellados), 'Contratos monitoreados', 'fingerprint', 'blue')}
@@ -417,7 +438,7 @@ export async function renderEje06View(v, ctx) {
       ${d.adulterados.length ? `<div class="table-scroll"><table>
         <thead><tr><th>ID</th><th>Contrato</th><th class="right">Monto actual</th><th>Hash guardado vs. actual en PostgreSQL</th></tr></thead>
         <tbody>${d.adulterados.map((r) => `<tr class="row-alert"><td class="mono">#${r.id_registro}</td><td><strong>${esc(r.numero_contrato || 'ELIMINADO')}</strong></td><td class="num">${fmt(r.monto_adjudicado)}</td>
-          <td class="mono">Guardado: ${esc(r.hash_guardado.slice(0, 16))}… · <strong>Actual: ${esc(r.hash_actual.slice(0, 16))}…</strong></td></tr>`).join('')}</tbody>
+          <td class="wrap-cell"><div class="hash-stack"><span>Guardado: <code>${esc(r.hash_guardado.slice(0, 28))}…</code></span><span><strong>Actual: <code>${esc(r.hash_actual.slice(0, 28))}…</code></strong></span></div></td></tr>`).join('')}</tbody>
       </table></div>` : '<p class="muted">✔ 100 % de los registros sellados coinciden exactamente con su huella SHA-256.</p>'}
     </section>
 

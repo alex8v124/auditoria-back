@@ -3,7 +3,7 @@
    (Grafana/Prometheus, SOAP/WSDL, SIEM CEF/ECS/Wazuh, OWASP ZAP/SARIF, pgAudit/CAAT)
    ===================================================================== */
 import { SOAP_PRESETS, scoreTone } from '../core/config.js';
-import { $, esc, fmt, int, ico, pill, loading, pageHead, statCard, grafanaSparklineSvg, toast } from '../ui/components.js';
+import { $, esc, fmt, int, ico, pill, loading, pageHead, statCard, grafanaSparklineSvg, toast, copiarTexto } from '../ui/components.js';
 
 export async function renderHerramientasView(v, ctx) {
   const { toolsService, store } = ctx;
@@ -72,9 +72,9 @@ export async function renderHerramientasView(v, ctx) {
             <div class="grafana-panel">
               <div class="grafana-panel-head"><h3>Puntaje Integral por Eje (01–10)</h3><span>seace_axis_score</span></div>
               <div style="display:grid;gap:6px;margin-top:4px">
-                ${s.ejes.map((e) => `<div style="display:grid;grid-template-columns:130px 1fr 42px;gap:8px;align-items:center;font-size:11px">
+                ${s.ejes.map((e) => `<div style="display:grid;grid-template-columns:168px 1fr 44px;gap:8px;align-items:center;font-size:11px" title="Eje ${e.id} · ${esc(e.nombre)}: ${e.score100}/100">
                   <span style="color:#ccc9c0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${e.id} · ${esc(e.nombre.replace('Auditoría de ', ''))}</span>
-                  <div style="height:6px;background:#2d2d2a;border-radius:99px;overflow:hidden"><div style="height:100%;width:${e.score100}%;background:${e.score100 >= 80 ? '#3fb885' : e.score100 >= 45 ? '#e0a938' : '#dc3535'}"></div></div>
+                  <div style="height:6px;background:#2d2d2a;border-radius:99px;overflow:hidden"><div style="height:100%;width:${e.score100}%;background:${e.score100 >= 86 ? '#3fb885' : e.score100 >= 51 ? '#6aa9d4' : e.score100 >= 16 ? '#e0a938' : '#dc3535'}"></div></div>
                   <strong style="text-align:right;font-family:var(--mono);color:#f2f0ea">${e.score100}%</strong>
                 </div>`).join('')}
               </div>
@@ -82,11 +82,15 @@ export async function renderHerramientasView(v, ctx) {
           </div>
 
           <div class="sql-block" style="margin-top:14px">
-            <div class="code-caption">${ico('code', 14)} EXPOSICIÓN EN VIVO · GET /metrics (Prometheus 0.0.4) · Stack Docker: docker compose --profile tools up -d</div>
+            <div class="code-head-row">
+              <div class="code-caption">${ico('code', 14)} EXPOSICIÓN EN VIVO · GET /metrics (Prometheus 0.0.4) · Stack Docker: docker compose --profile tools up -d</div>
+              <button type="button" class="copy-btn" id="btn-copy-prom">Copiar /metrics</button>
+            </div>
             <pre style="max-height:220px">${esc(data.prometheusText)}</pre>
           </div>
         </section>`;
       $('#btn-prom-refresh', body).onclick = () => renderHerramientasView(v, ctx);
+      $('#btn-copy-prom', body).onclick = (ev) => copiarTexto(data.prometheusText, ev.currentTarget);
     } else if (store.subTools === 'soap') {
       const preset = SOAP_PRESETS[store.soapPreset] || SOAP_PRESETS.ruc;
       body.innerHTML = `

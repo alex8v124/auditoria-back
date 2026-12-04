@@ -92,17 +92,20 @@ async function refrescarEstado() {
     const e = await authService.getEstado();
     store.estado = e;
     store.user = e.usuarioActual;
-    const ver = (e.version.match(/PostgreSQL ([\d.]+)/) || [, '16.15'])[1];
+    const ver = (e.version.match(/PostgreSQL ([\d.]+)/) || [, '16'])[1];
+    store.pgVersion = ver;
     $('#db-live-icon').className = 'live-icon';
     $('#db-ver-txt').textContent = `PostgreSQL ${ver}`;
     $('#db-count-txt').textContent = `${int(e.contratos)} contratos en base real`;
+    $$('.js-pg-version').forEach((el) => { el.textContent = `PostgreSQL ${ver}`; });
 
     const st = $('#top-status-pill');
     st.className = `pill tone-${e.remediado ? 'good' : 'warn'}`;
     st.innerHTML = `<span class="dot"></span><span>${e.remediado ? 'Sistema remediado · controles activos' : 'Estado encontrado · mejoras pendientes'}</span>`;
 
     const u = e.usuarioActual || { username: 'admin.oti', roles: ['ADMIN_OTI'] };
-    $('#prof-avatar').textContent = iniciales(u.nombre_completo || u.username);
+    $('#prof-avatar').textContent = iniciales(u.username);
+    $('#btn-profile').title = `${u.nombre_completo || u.username} (${(u.roles || []).join(', ')})`;
     $('#prof-name').textContent = u.username;
     $('#prof-role').textContent = (u.roles || []).join(', ') || 'Sin rol';
 

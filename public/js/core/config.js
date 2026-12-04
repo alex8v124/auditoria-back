@@ -22,9 +22,18 @@ export const PAGE_TITLES = {
   ...Object.fromEntries(NAV_EJES.map((e) => [e.id, e.title])),
 };
 
-export const TONE_LABELS = { good: 'Conforme', warn: 'Por revisar', bad: 'Crítico' };
+export const ESCALA_LOGRO = [
+  { min: 86, sigla: 'TL', texto: 'Totalmente logrado',   tone: 'good' },
+  { min: 51, sigla: 'AL', texto: 'Ampliamente logrado',  tone: 'blue' },
+  { min: 16, sigla: 'PL', texto: 'Parcialmente logrado', tone: 'warn' },
+  { min: 0,  sigla: 'NL', texto: 'No logrado',           tone: 'bad'  },
+];
 
-export const scoreTone = (s) => (s >= 80 ? 'good' : s >= 45 ? 'warn' : 'bad');
+export const calificar = (s) => ESCALA_LOGRO.find((e) => Number(s ?? 0) >= e.min) || ESCALA_LOGRO[3];
+
+export const TONE_LABELS = { good: 'TL · Totalmente logrado', blue: 'AL · Ampliamente logrado', warn: 'PL · Parcialmente logrado', bad: 'NL · No logrado' };
+
+export const scoreTone = (s) => calificar(s).tone;
 
 export const SOAP_PRESETS = {
   ruc: {

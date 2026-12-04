@@ -28,6 +28,12 @@ export class AuditStateStore {
     this.soapPreset = 'ruc';
     this.soapRes = null;
     this.siemFmt = 'cef';
+    this.pgVersion = '16';
+    this.crudPage = 1;
+    this.logsPage = 1;
+    this.eje01Filter = 'all';
+    this.eje07Filter = 'all';
+    this.lineaBase = null;
   }
 
   setToken(token) {

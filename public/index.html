@@ -92,9 +92,9 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M9 3h6m-5 0v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8" />
             </svg>
-            <strong>Base PostgreSQL 16.15</strong>
+            <strong>Base <span class="js-pg-version">PostgreSQL 16</span></strong>
           </div>
-          <p>Ley N.° 32069 · RUC 20419026809</p>
+          <p>Prototipo académico · Datos sintéticos</p>
         </div>
       </aside>
 
@@ -129,62 +129,11 @@
         <section class="view" id="view-herramientas"></section>
 
         <footer class="main-footer">
-          <span>OECE · Organismo Especializado para las Contrataciones Públicas Eficientes</span>
-          <span>ISO/IEC 27001:2022 · COBIT 2019 · ISO/IEC 25012 · PostgreSQL 16.15</span>
+          <span>Prototipo académico · Datos sintéticos (semilla 0.2026) · No es un sitio oficial del OECE</span>
+          <span>ISO/IEC 27001:2022 · COBIT 2019 · ISO/IEC 25012 · <span class="js-pg-version">PostgreSQL 16</span></span>
         </footer>
       </main>
     </div>
-
-    <!-- Modal nativo de inicio de sesión real -->
-    <dialog class="modal" id="dlg-login" aria-label="Inicio de sesión SEACE">
-      <div class="modal-body">
-        <div class="detail-header">
-          <div>
-            <h2>Acceso institucional SEACE</h2>
-            <p>Autenticación real contra <code>seace_seguridad.usuarios</code>. Todos los intentos quedan registrados en el Eje 04.</p>
-          </div>
-          <button type="button" class="icon-button" id="btn-close-login" aria-label="Cerrar">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg>
-          </button>
-        </div>
-        <form id="form-login">
-          <div class="form-grid">
-            <label>Usuario institucional
-              <input type="text" id="inp-user" placeholder="admin.oti" autocomplete="off" required />
-            </label>
-            <label>Contraseña
-              <input type="password" id="inp-pass" placeholder="••••••••" autocomplete="off" required />
-            </label>
-          </div>
-          <p class="form-error" id="login-error" role="alert"></p>
-          <div class="account-list">
-            <div class="account-list-head">
-              <strong>Cuentas de laboratorio (clic para autocompletar)</strong>
-              <span>Autenticación real en BD</span>
-            </div>
-            <button type="button" class="cred-pick" data-u="admin.oti" data-p="Seace#2026!Oti">
-              <span class="avatar">AO</span><span><strong>admin.oti · Administrador OTI</strong><small>Sin MFA antes de remediar · Clave: Seace#2026!Oti</small></span>
-            </button>
-            <button type="button" class="cred-pick" data-u="auditor.oci" data-p="Aud$Oci2026!Sec">
-              <span class="avatar">OC</span><span><strong>auditor.oci · Auditor Interno OCI</strong><small>Solo lectura de los 10 ejes · Clave: Aud$Oci2026!Sec</small></span>
-            </button>
-            <button type="button" class="cred-pick" data-u="operador.mef" data-p="123456">
-              <span class="avatar">OM</span><span><strong>operador.mef · Operador Entidad (CRUD)</strong><small>Clave débil MD5 · Clave: 123456</small></span>
-            </button>
-            <button type="button" class="cred-pick" data-u="ex.especialista" data-p="oece2024">
-              <span class="avatar">EX</span><span><strong>ex.especialista · Personal CESADO</strong><small>Vulnerable antes / bloqueado 403 tras remediar · Clave: oece2024</small></span>
-            </button>
-            <button type="button" class="cred-pick" data-u="portal.ciudadano" data-p="Publico#2026!Pe">
-              <span class="avatar">CP</span><span><strong>portal.ciudadano · Consulta Pública</strong><small>Solo lectura (bloqueo 403 en CRUD) · Clave: Publico#2026!Pe</small></span>
-            </button>
-          </div>
-          <div class="modal-actions">
-            <button type="button" class="button" id="btn-cancel-login">Cancelar</button>
-            <button type="submit" class="button button-primary">Iniciar sesión</button>
-          </div>
-        </form>
-      </div>
-    </dialog>
 
     <!-- Modal genérico reutilizable (Crear/Editar contrato, Scripts SQL, Confirmaciones) -->
     <dialog class="modal" id="dlg-generic" aria-label="Ventana de diálogo">

@@ -15,6 +15,7 @@
       flex-direction: column;
       background: var(--canvas);
       color: var(--ink);
+      overflow-x: hidden;
     }
     .login-main {
       flex: 1;
@@ -353,8 +354,9 @@
     .login-card-foot a:hover { text-decoration: underline; }
 
     @media (max-width: 960px) {
-      .login-main { grid-template-columns: 1fr; }
-      .login-hero { padding: 28px 22px; }
+      .login-main { grid-template-columns: minmax(0, 1fr); }
+      .login-hero { padding: 24px 16px; }
+      .login-panel-wrap { padding: 20px 14px; }
       .login-pillars { display: none; }
     }
     @media (max-width: 520px) {
@@ -412,10 +414,10 @@
       <!-- Panel izquierdo institucional -->
       <section class="login-hero" aria-label="Información del sistema">
         <div class="login-hero-top">
-          <span class="login-badge"><i></i> Plataforma Oficial de Auditoría TI · SEACE</span>
+          <span class="login-badge"><i></i> Prototipo Académico de Auditoría TI · SEACE</span>
           <h1>Centro Integral de Auditoría de Sistemas</h1>
           <p class="login-hero-lead">
-            Acceso controlado al tablero ejecutivo 360°, módulo operativo CRUD de contrataciones públicas y evaluación en tiempo real de los 10 ejes de auditoría sobre PostgreSQL 16.15.
+            Entorno de laboratorio con datos sintéticos (semilla 0.2026) para el tablero ejecutivo 360°, módulo operativo CRUD y evaluación en tiempo real de los 10 ejes sobre <span class="js-pg-version">PostgreSQL 16</span>.
           </p>
 
           <div class="login-pillars">
@@ -452,8 +454,8 @@
         </div>
 
         <div class="login-hero-foot">
-          <span>OECE · Organismo Especializado para las Contrataciones Públicas Eficientes</span>
-          <span>RUC 20419026809 · MEF</span>
+          <span>Prototipo académico · No es un sitio oficial del OECE</span>
+          <span>Datos sintéticos · Ley N.° 32069</span>
         </div>
       </section>
 
@@ -501,42 +503,42 @@
             </button>
           </form>
 
-          <div class="demo-accounts">
-            <div class="demo-accounts-head">
-              <strong>Cuentas de prueba (Eje 01)</strong>
-              <span>1 clic para rellenar</span>
-            </div>
-            <div class="demo-grid" id="demo-grid">
+          <details class="demo-accounts">
+            <summary class="demo-accounts-head" style="cursor:pointer;list-style:none">
+              <strong>▸ Ver cuentas de laboratorio (Eje 01)</strong>
+              <span>1 clic para autocompletar</span>
+            </summary>
+            <div class="demo-grid" id="demo-grid" style="margin-top:10px">
               <button type="button" class="demo-btn" data-u="admin.oti" data-p="Seace#2026!Oti">
                 <strong>admin.oti</strong>
                 <small>ADMIN_OTI · Gestión y Remediación</small>
               </button>
-              <button type="button" class="demo-btn" data-u="auditor.oci" data-p="Oci$Audit2026#1">
+              <button type="button" class="demo-btn" data-u="auditor.oci" data-p="Aud$Oci2026!Sec">
                 <strong>auditor.oci</strong>
                 <small>AUDITOR_INTERNO · Solo lectura</small>
               </button>
               <button type="button" class="demo-btn is-risk" data-u="operador.mef" data-p="123456">
                 <strong>operador.mef</strong>
-                <small>CRUD · Clave débil MD5 (123456)</small>
+                <small>CRUD · Clave débil MD5 (Eje 01)</small>
               </button>
               <button type="button" class="demo-btn" data-u="supervisor.oece" data-p="Sup#Oece2026!99">
                 <strong>supervisor.oece</strong>
                 <small>SUPERVISOR_OECE · MFA activo</small>
               </button>
-              <button type="button" class="demo-btn is-risk" data-u="ex.especialista" data-p="admin123">
+              <button type="button" class="demo-btn is-risk" data-u="ex.especialista" data-p="oece2024">
                 <strong>ex.especialista</strong>
                 <small>CESADO activo · Se bloquea al remediar</small>
               </button>
-              <button type="button" class="demo-btn" data-u="portal.ciudadano" data-p="Pub#Portal2026!">
+              <button type="button" class="demo-btn" data-u="portal.ciudadano" data-p="Publico#2026!Pe">
                 <strong>portal.ciudadano</strong>
                 <small>CONSULTA_PUBLICA · CRUD 403</small>
               </button>
             </div>
-          </div>
+          </details>
 
           <div class="login-card-foot">
             <span>Acceso auditado en tiempo real</span>
-            <a href="index.html#resumen">Entrar como invitado →</a>
+            <a href="index.html#resumen" id="btn-guest-enter">Entrar como consulta pública (solo lectura) →</a>
           </div>
         </div>
       </section>
@@ -586,23 +588,28 @@
       box.classList.add('show');
     }
 
-    // Verificar estado de PostgreSQL 16 en vivo
-    (async () => {
+    // Verificar estado de PostgreSQL 16 en vivo (con aviso de arranque en frío en Render)
+    async function verificarBackend(intento = 1) {
+      const btn = $('#btn-submit');
       try {
         const r = await fetch('/api/estado');
         const e = await r.json();
         if (e.ok) {
-          const ver = (e.version.match(/PostgreSQL ([\d.]+)/) || [, '16.15'])[1];
+          const ver = (e.version.match(/PostgreSQL ([\d.]+)/) || [, '16'])[1];
           $('#db-live-icon').className = 'live-icon';
           $('#db-ver-txt').textContent = `PostgreSQL ${ver}`;
-          $('#db-count-txt').textContent = `${Number(e.contratos).toLocaleString('es-PE')} contratos en base real`;
+          $('#db-count-txt').textContent = `${new Intl.NumberFormat('es-ES').format(e.contratos)} contratos en base real`;
+          document.querySelectorAll('.js-pg-version').forEach((el) => { el.textContent = `PostgreSQL ${ver}`; });
+          btn.disabled = false;
+          return;
         }
-      } catch (_) {
-        $('#db-live-icon').className = 'live-icon offline';
-        $('#db-ver-txt').textContent = 'Despertando servidor…';
-        $('#db-count-txt').textContent = 'Conectando con backend';
-      }
-    })();
+      } catch (_) {}
+      $('#db-live-icon').className = 'live-icon offline';
+      $('#db-ver-txt').textContent = 'Despertando servidor…';
+      $('#db-count-txt').textContent = 'Puede tardar hasta 60 s en Render';
+      if (intento <= 12) setTimeout(() => verificarBackend(intento + 1), 4000);
+    }
+    verificarBackend();
 
     // Envío real contra POST /api/auth/login
     $('#login-form').onsubmit = async (ev) => {

@@ -4,35 +4,53 @@
 import { scoreTone } from '../core/config.js';
 import { $, esc, fmt, int, fch, ico, pill, kw, loading, pageHead, scoreChip, statCard, toast, abrirModal, cerrarModal } from '../ui/components.js';
 
-export async function renderEje07View(v, { auditService }) {
+export async function renderEje07View(v, ctx) {
+  const { auditService, store } = ctx;
   v.innerHTML = loading();
   const d = await auditService.getEje07();
+  const f = store.eje07Filter || 'all';
+  const visibles = f === 'all' ? d.controles : d.controles.filter((c) => c.estado === f);
+
   v.innerHTML = `
     ${pageHead('EJE 07 · CUMPLIMIENTO NORMATIVO SGSI', 'Cumplimiento ISO/IEC 27001:2022',
-      `${d.norma} · ${d.nivelMadurez}. Los controles tecnológicos se verifican automáticamente contra la base real.`,
-      scoreChip(d.score, +(d.score / 20).toFixed(1)))}
+      `${d.norma} · ${d.nivelMadurez}. Los controles tecnológicos se verifican automáticamente contra la base real; los controles físicos se marcan No Aplica por infraestructura cloud.`,
+      scoreChip(d.score))}
 
     <div class="domain-grid" style="margin-bottom:15px">
       ${d.porDominio.map((dom) => `<div class="domain-card">
-        <span>${esc(dom.dominio)}</span><strong>${dom.porcentaje} %</strong>
-        <div class="track ${dom.porcentaje >= 80 ? 'data-color' : 'iso-color'}"><span style="width:${dom.porcentaje}%"></span></div>
-        <small class="muted" style="margin:0">${dom.cumplen} cumplen · ${dom.parciales} parciales · ${dom.no_cumplen} incumplen</small>
+        <span>${esc(dom.dominio)}</span>
+        <strong>${dom.porcentaje !== null ? `${dom.porcentaje} %` : 'N/A (Cloud)'}</strong>
+        <div class="track ${dom.porcentaje === null ? '' : dom.porcentaje >= 80 ? 'data-color' : 'iso-color'}"><span style="width:${dom.porcentaje ?? 0}%"></span></div>
+        <small class="muted" style="margin:0">${dom.porcentaje !== null
+          ? `${dom.cumplen} cumplen · ${dom.parciales} parciales · ${dom.no_cumplen} incumplen`
+          : `${dom.no_aplica} controles físicos delegados al proveedor`}</small>
       </div>`).join('')}
     </div>
 
     <section class="surface detail-panel">
       <div class="detail-header">
-        <div><h2>Declaración de Aplicabilidad (SoA) — Anexo A</h2><p>Contraste en vivo de 20 controles aplicables al SEACE.</p></div>
-        ${pill(`${d.totales.cumplen}/${d.totales.evaluados} conformes`, scoreTone(d.score), true)}
+        <div><h2>Declaración de Aplicabilidad (SoA) — Anexo A</h2><p>Contraste en vivo de ${d.totales.evaluados} controles aplicables (+${d.totales.no_aplica || 0} delegados a nube).</p></div>
+        <div class="axis-filters" id="eje07-filters">
+          <button type="button" class="legend-item" data-f="all" aria-pressed="${f === 'all'}">Todos <strong>${d.controles.length}</strong></button>
+          <button type="button" class="legend-item good" data-f="CUMPLE" aria-pressed="${f === 'CUMPLE'}"><i></i>Cumple <strong>${d.totales.cumplen}</strong></button>
+          <button type="button" class="legend-item warn" data-f="PARCIAL" aria-pressed="${f === 'PARCIAL'}"><i></i>Parcial <strong>${d.totales.parciales}</strong></button>
+          <button type="button" class="legend-item bad" data-f="NO_CUMPLE" aria-pressed="${f === 'NO_CUMPLE'}"><i></i>No cumple <strong>${d.totales.no_cumplen}</strong></button>
+          <button type="button" class="legend-item" data-f="NO_APLICA" aria-pressed="${f === 'NO_APLICA'}">N/A <strong>${d.totales.no_aplica || 0}</strong></button>
+        </div>
       </div>
       <div class="table-scroll"><table>
         <thead><tr><th>Control</th><th>Dominio</th><th>Requisito ISO/IEC 27001:2022</th><th>Estado</th><th>Evidencia en el sistema</th></tr></thead>
-        <tbody>${d.controles.map((c) => `<tr class="${c.estado === 'NO_CUMPLE' ? 'row-alert' : ''}">
+        <tbody>${visibles.map((c) => `<tr class="${c.estado === 'NO_CUMPLE' ? 'row-alert' : ''}">
           <td class="mono"><strong>${c.codigo}</strong></td><td>${esc(c.dominio)}</td><td><strong>${esc(c.nombre)}</strong></td>
-          <td>${pill(c.estado.replace('_', ' '), c.estado === 'CUMPLE' ? 'good' : c.estado === 'PARCIAL' ? 'warn' : 'bad', true)}</td>
+          <td>${pill(c.estado.replace('_', ' '), c.estado === 'CUMPLE' ? 'good' : c.estado === 'PARCIAL' ? 'warn' : c.estado === 'NO_APLICA' ? 'neutral' : 'bad', true)}</td>
           <td class="muted">${esc(c.evidencia)}</td></tr>`).join('')}</tbody>
       </table></div>
     </section>`;
+
+  $('#eje07-filters', v).onclick = (e) => {
+    const b = e.target.closest('[data-f]');
+    if (b) { store.eje07Filter = b.dataset.f; renderEje07View(v, ctx); }
+  };
 }
 
 export async function renderEje08View(v, ctx) {
@@ -43,11 +61,11 @@ export async function renderEje08View(v, ctx) {
   v.innerHTML = `
     ${pageHead('EJE 08 · DESEMPEÑO Y OPTIMIZACIÓN', 'Auditoría de rendimiento',
       'Mide latencias HTTP (media, p95, p99) y analiza planes reales EXPLAIN (ANALYZE, BUFFERS) para detectar escaneos secuenciales sin índice.',
-      scoreChip(d.score, +(d.score / 20).toFixed(1)))}
+      scoreChip(d.score))}
 
     <div class="stat-grid stat-grid-6">
       ${statCard('Latencia media', `${fmt(h.promedio_ms)} ms`, `${h.muestras} muestras HTTP`, 'speed', 'blue')}
-      ${statCard('Percentil p95', `${fmt(h.p95_ms)} ms`, `p50: ${fmt(h.p50_ms)} ms`, 'speed', h.p95_ms > 250 ? 'warn' : 'good')}
+      ${statCard('Mediana p50', `${fmt(h.p50_ms)} ms`, `Meta ≤ 300 ms · p95: ${fmt(h.p95_ms)} ms`, 'speed', h.p50_ms > 300 ? 'warn' : 'good')}
       ${statCard('Percentil p99', `${fmt(h.p99_ms)} ms`, `Máx: ${fmt(h.max_ms)} ms`, 'activity', 'blue')}
       ${statCard('Cuellos SQL', String(d.cuellos_detectados), 'Consultas Seq Scan', 'alert', d.cuellos_detectados ? 'bad' : 'good')}
       ${statCard('Cache Hit PG', `${fmt(m.cache_hit_ratio)} %`, 'Buffer compartido BD', 'database', 'good')}
@@ -66,7 +84,7 @@ export async function renderEje08View(v, ctx) {
           <td><span class="cell-stack"><strong>${esc(p.titulo)}</strong><small class="mono">${esc(p.tabla)}</small></span></td>
           <td class="mono">${esc(p.nodos_detectados)}</td>
           <td class="num">${fmt(p.costo_total, 1)}</td><td class="num"><strong>${fmt(p.tiempo_ejecucion_ms, 3)}</strong></td><td class="num">${int(p.bloques_memoria)}</td>
-          <td>${pill(p.cuello_botella ? 'Cuello: Seq Scan' : 'Optimizado con índice', p.cuello_botella ? 'bad' : 'good', true)}</td></tr>`).join('')}</tbody>
+          <td>${pill(p.cuello_botella ? 'Riesgo a escala: sin índice' : 'Optimizado con índice', p.cuello_botella ? 'bad' : 'good', true)}</td></tr>`).join('')}</tbody>
       </table></div>
     </section>
 
@@ -102,7 +120,7 @@ export async function renderEje09View(v, ctx) {
   v.innerHTML = `
     ${pageHead('EJE 09 · CONTINUIDAD OPERATIVA Y SLA', 'Auditoría de disponibilidad',
       `Sonda RTT a PostgreSQL: ${fmt(d.ping_bd_ms)} ms · Ventana de 90 días frente a meta institucional SLA ≥ ${fmt(k.sla_institucional_meta)} %.`,
-      scoreChip(d.score, +(d.score / 20).toFixed(1)))}
+      scoreChip(d.score))}
 
     <div class="stat-grid stat-grid-5">
       ${statCard('Disponibilidad 90d', `${fmt(k.disponibilidad_promedio_pct, 3)} %`, `Meta SLA ≥ ${fmt(k.sla_institucional_meta)} %`, 'activity', 'good')}
@@ -162,7 +180,7 @@ export async function renderEje10View(v, ctx) {
   v.innerHTML = `
     ${pageHead('EJE 10 · BACKUP Y RECUPERACIÓN', 'Auditoría de respaldo',
       `Meta institucional: RPO ≤ ${k.rpo_meta_h} horas · RTO ≤ ${k.rto_meta_seg} segundos · Respaldos .json.gz firmados con SHA-256 en disco.`,
-      scoreChip(d.score, +(d.score / 20).toFixed(1)))}
+      scoreChip(d.score))}
 
     <div class="stat-grid stat-grid-4">
       ${statCard('Antigüedad RPO', `${k.antiguedad_ultimo_h ?? '—'} h`, `Meta ≤ ${k.rpo_meta_h} h`, 'clock', k.cumple_rpo ? 'good' : 'bad')}
@@ -237,9 +255,10 @@ export async function renderRemediacionView(v, ctx) {
   await refrescarEstado();
   const d = store.r360, a = d.calidadDatos, rem = store.estado?.remediado;
 
-  const ant360 = store.antesRem ? `${store.antesRem.score360} %` : (rem ? '36 %' : `${d.scoreGlobal100} %`);
-  const antIso = store.antesRem ? `${store.antesRem.iso27001} %` : (rem ? '40 %' : `${d.iso27001Score} %`);
-  const antPgp = store.antesRem ? `${fmt(store.antesRem.puntaje.pgpcd)} / 5` : (rem ? '1.95 / 5' : `${fmt(d.pgpcdDatos)} / 5`);
+  const base = store.lineaBase || (store.antesRem ? { score360: store.antesRem.score360, iso27001: store.antesRem.iso27001, pgpcd: store.antesRem.puntaje.pgpcd } : null);
+  const ant360 = base ? `${base.score360} / 100` : (rem ? '36 / 100' : `${d.scoreGlobal100} / 100`);
+  const antIso = base ? `${base.iso27001} %` : (rem ? '33 %' : `${d.iso27001Score} %`);
+  const antPgp = base ? `${fmt(base.pgpcd)} / 5` : (rem ? '1,95 / 5' : `${fmt(d.pgpcdDatos)} / 5`);
 
   v.innerHTML = `
     ${pageHead('PLAN DE ACCIÓN Y PRUEBAS', 'Remediación integral',
@@ -248,7 +267,7 @@ export async function renderRemediacionView(v, ctx) {
 
     <div class="comparison-grid">
       ${[
-        ['Puntaje general · Logro 360°', ant360, rem ? `${d.scoreGlobal100} %` : 'Pendiente'],
+        ['Puntaje general · Logro 360°', ant360, rem ? `${d.scoreGlobal100} / 100` : 'Pendiente'],
         ['Cumplimiento · ISO 27001:2022', antIso, rem ? `${d.iso27001Score} %` : 'Pendiente'],
         ['Calidad de datos · PGPCD', antPgp, rem ? `${fmt(d.pgpcdDatos)} / 5` : 'Pendiente'],
       ].map(([lbl, before, after]) => `<div class="surface comparison-card ${rem ? '' : 'is-pending'}">
@@ -259,7 +278,7 @@ export async function renderRemediacionView(v, ctx) {
 
     <section class="surface detail-panel">
       <div class="detail-header">
-        <div><h2>Ejecución real sobre PostgreSQL 16.15</h2><p>Todas las pruebas de rechazo corren dentro de una transacción con <code>ROLLBACK</code> para no ensuciar los datos.</p></div>
+        <div><h2>Ejecución real sobre <span class="js-pg-version">PostgreSQL ${esc(store.pgVersion || '16')}</span></h2><p>Todas las pruebas de rechazo corren dentro de una transacción con <code>ROLLBACK</code> para no ensuciar los datos.</p></div>
         <span class="icon-tile iso-color">${ico('flask', 18)}</span>
       </div>
       <div class="action-row">

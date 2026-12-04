@@ -8,7 +8,7 @@ const { FACTORES, CHECKLIST, FICHAS, PLAN_ACCION, OBJETIVOS } = require('../info
 
 const num = (x) => (x === null || x === undefined ? 0 : Number(x));
 const nivelPorTasa = (pct) => (pct === 0 ? 5 : pct < 0.5 ? 4 : pct < 1 ? 3 : pct < 3 ? 2 : 1);
-const calif = (logro) => (logro <= 15 ? 'NL' : logro <= 49 ? 'PL' : logro <= 85 ? 'AL' : 'TL');
+const calif = (logro) => (logro <= 15 ? 'NL' : logro <= 50 ? 'PL' : logro <= 85 ? 'AL' : 'TL');
 const califNombre = { NL: 'No logrado', PL: 'Parcialmente logrado', AL: 'Ampliamente logrado', TL: 'Totalmente logrado' };
 const dictamenDe = (p) => (p >= 3.5 ? 'Favorable' : p >= 2.5 ? 'Favorable con observaciones' : p >= 1.5 ? 'Con salvedades' : 'Adverso');
 
