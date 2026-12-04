@@ -342,13 +342,16 @@ export async function renderRemediacionView(v, ctx) {
         <button type="button" class="button" onclick="document.getElementById('dlg-generic').close()">Cancelar</button>
         <button type="button" class="button button-primary" id="btn-do-reset">Restablecer ahora</button>
       </div>`);
-    $('#btn-do-reset').onclick = async () => {
+    $('#btn-do-reset').onclick = async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      btn.textContent = 'Restableciendo base de datos…';
       try {
         await auditService.resetLaboratorio();
-        cerrarModal(); store.limpiarTrasReset(); await refrescarEstado();
+        cerrarModal(); store.limpiarTrasReset(); store.lineaBase = null; await refrescarEstado();
         toast('Laboratorio restablecido al estado encontrado original');
         renderRemediacionView(v, ctx);
-      } catch (err) { toast(err.message, 'err'); }
+      } catch (err) { toast(err.message, 'err'); btn.disabled = false; btn.textContent = 'Restablecer ahora'; }
     };
   };
 }

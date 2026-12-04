@@ -76,6 +76,14 @@ app.use(express.json());
 app.use(express.text({ type: ['text/xml', 'application/soap+xml', 'application/xml'], limit: '1mb' }));
 app.use(express.static(path.join(ROOT_DIR, 'public')));
 app.get('/login', (req, res) => res.sendFile(path.join(ROOT_DIR, 'public', 'login.html')));
+// Si hay un /api/reset en curso, las peticiones concurrentes esperan a que termine en vez de fallar con "relation does not exist"
+let resetEnCurso = null;
+app.use(async (req, res, next) => {
+  if (resetEnCurso && req.path !== '/api/reset') {
+    try { await resetEnCurso; } catch (_) {}
+  }
+  next();
+});
 app.use(mw.contextoYTelemetria);
 
 const num = (x) => (x === null || x === undefined ? 0 : Number(x));
@@ -447,25 +455,37 @@ app.post('/api/pruebas-remediacion', mw.requierePermiso(['AUDITORIA_PRUEBAS', 'C
 
 app.post('/api/reset', mw.requierePermiso(['REMEDIACION_EJECUTAR', 'AUDITORIA_PRUEBAS']), asyncH(async (req, res) => {
   req._skipAutoLog = true;
-  const sql01 = fs.readFileSync(path.join(DB_DIR, '01_esquema_y_datos.sql'), 'utf8');
-  const sql05 = fs.readFileSync(path.join(DB_DIR, '05_estructura_10_auditorias.sql'), 'utf8');
-  const client = await pool.connect();
-  try {
-    await client.query(`SET app.en_reset = '1'`);
-    await client.query('DROP EVENT TRIGGER IF EXISTS trg_seace_ddl_audit');
-    await client.query('DROP SCHEMA IF EXISTS seace_lab, seace_cuarentena, seace_auditoria, seace_seguridad, seace_ops, seace_restore_test CASCADE');
-    await client.query(sql01); // una sola sesión para respetar setseed(0.2026)
-    await client.query(sql05);
-    await client.query(FN_VALIDA_RUC);
-    await client.query(`SET app.en_reset = '0'`);
-    await client.query('SET search_path TO seace_lab');
-  } finally {
-    client.release();
+  if (resetEnCurso) {
+    await resetEnCurso;
+    return res.json({ ok: true, mensaje: 'Laboratorio ya restablecido' });
   }
-  alternarSimulacionPrograma(false);
-  mw.limpiarRateLimit();
-  mw.invalidarPolitica();
-  await sincronizarManifiestoBase(pool, ROOT_DIR);
+  const ejecutarReset = async () => {
+    const sql01 = fs.readFileSync(path.join(DB_DIR, '01_esquema_y_datos.sql'), 'utf8');
+    const sql05 = fs.readFileSync(path.join(DB_DIR, '05_estructura_10_auditorias.sql'), 'utf8');
+    const client = await pool.connect();
+    try {
+      await client.query(`SET app.en_reset = '1'`);
+      await client.query('DROP EVENT TRIGGER IF EXISTS trg_seace_ddl_audit');
+      await client.query('DROP SCHEMA IF EXISTS seace_lab, seace_cuarentena, seace_auditoria, seace_seguridad, seace_ops, seace_restore_test CASCADE');
+      await client.query(sql01); // una sola sesión para respetar setseed(0.2026)
+      await client.query(sql05);
+      await client.query(FN_VALIDA_RUC);
+      await client.query(`SET app.en_reset = '0'`);
+      await client.query('SET search_path TO seace_lab');
+    } finally {
+      client.release();
+    }
+    alternarSimulacionPrograma(false);
+    mw.limpiarRateLimit();
+    mw.invalidarPolitica();
+    await sincronizarManifiestoBase(pool, ROOT_DIR);
+  };
+  resetEnCurso = ejecutarReset();
+  try {
+    await resetEnCurso;
+  } finally {
+    resetEnCurso = null;
+  }
   res.json({ ok: true });
 }));
 
